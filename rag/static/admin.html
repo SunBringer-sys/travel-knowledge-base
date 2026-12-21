@@ -173,6 +173,41 @@
     display: none;
     z-index: 50;
   }
+  /* ================= 模块 2（04～05 知识单元管理）追加样式 ================= */
+  .content-box {
+    padding: 14px 16px;
+    background: #FAFAFA;
+    border: 1px solid #BDBDBD;
+    border-radius: 3px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    line-height: 1.8;
+  }
+  .job-hint { font-size: 12px; color: #777777; }
+  .job-hint.err { color: #B0261C; }
+  .unit-actions { display: flex; gap: 6px; flex-wrap: nowrap; }
+  /* 二次确认弹层（下架前确认） */
+  .modal-mask {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.35);
+  }
+  .modal-mask.open { display: flex; }
+  .modal {
+    width: 360px;
+    max-width: 90%;
+    padding: 18px 20px;
+    background: #FFFFFF;
+    border-radius: 6px;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.2);
+  }
+  .modal-title { font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+  .modal-body { font-size: 13px; color: #555555; margin-bottom: 14px; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
 </style>
 </head>
 <body>
@@ -384,7 +419,121 @@
         </div>
       </section>
 
-      <!-- ================= 模块 2 视图插入点（04～05 由模块 2 追加） ================= -->
+      <!-- ================= 模块 2 视图：04 知识单元列表页 ================= -->
+      <section class="view" data-view="units" data-module="2">
+        <div class="page-head">
+          <h1>知识单元列表</h1>
+          <div class="head-actions">
+            <span class="muted">状态枚举：待发布 / 已发布 / 已下架</span>
+          </div>
+        </div>
+
+        <!-- 筛选区 -->
+        <div class="card filter-card">
+          <div class="card-title">
+            <h2>知识单元检索 <span class="sub">按来源资料、分类、发布状态、关键词筛选</span></h2>
+          </div>
+          <div class="filter-row">
+            <label>来源资料：<select id="u-f-material"><option value="">全部资料</option></select></label>
+            <label>分类：<select id="u-f-category"><option value="">全部分类</option></select></label>
+            <label>发布状态：<select id="u-f-status">
+              <option value="">全部状态</option>
+              <option value="待发布">待发布</option>
+              <option value="已发布">已发布</option>
+              <option value="已下架">已下架</option>
+            </select></label>
+            <label>关键词：<input id="u-f-keyword" type="text" placeholder="标题 / 内容" maxlength="100"></label>
+            <button class="btn primary" id="btn-unit-query" type="button">查询</button>
+            <button class="btn" id="btn-unit-reset" type="button">重置</button>
+          </div>
+          <div class="inline-tip" style="margin-top:8px;">分类：全部分类 / 交通 / 景点 / 线路 / 美食 / 酒店；发布状态：全部状态 / 待发布 / 已发布 / 已下架。本页不提供新增、编辑、删除入口。</div>
+        </div>
+
+        <!-- 列表区 -->
+        <div class="card">
+          <div class="card-title">
+            <h2>知识单元列表 <span class="sub" id="unit-list-summary"></span></h2>
+            <div><button class="btn small" id="btn-unit-refresh" type="button">刷新</button></div>
+          </div>
+          <div class="table-wrap">
+            <table class="grid">
+              <thead>
+                <tr>
+                  <th>编号</th><th>标题</th><th>来源资料</th><th>分类</th><th>版本</th>
+                  <th>发布状态</th><th>更新时间</th><th>chunk_id</th><th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="unit-tbody"></tbody>
+            </table>
+          </div>
+          <div id="unit-list-state"></div>
+          <div class="pager" id="unit-pager" style="display:none;">
+            <div class="muted" id="unit-pager-total"></div>
+            <div class="pages">
+              <button class="btn small" id="btn-unit-prev" type="button">上一页</button>
+              <span class="muted" id="unit-pager-page"></span>
+              <button class="btn small" id="btn-unit-next" type="button">下一页</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 模块 2 视图：05 知识单元详情页 ================= -->
+      <section class="view" data-view="unit-detail" data-module="2">
+        <div class="page-head">
+          <h1><span id="ud-title">知识单元详情</span> <span id="ud-status-tag"></span></h1>
+          <div class="head-actions">
+            <button class="btn" id="btn-ud-back" type="button">← 返回知识单元列表</button>
+            <button class="btn primary" id="btn-ud-publish" type="button" style="display:none;">发布</button>
+            <button class="btn danger" id="btn-ud-unpublish" type="button" style="display:none;">下架</button>
+          </div>
+        </div>
+
+        <!-- 加载/错误状态位 -->
+        <div class="card" id="ud-state-card" style="display:none;">
+          <div class="state-box" id="ud-state-box"></div>
+        </div>
+
+        <div id="ud-content">
+          <!-- 知识单元基本信息区 -->
+          <div class="card">
+            <div class="card-title"><h2>基本信息 <span class="sub">字段来自 KnowledgeUnit；状态枚举只用：待发布 / 已发布 / 已下架。</span></h2></div>
+            <div class="kv-grid" id="ud-basic"></div>
+          </div>
+
+          <!-- 知识内容区（只读） -->
+          <div class="card">
+            <div class="card-title"><h2>知识单元内容（只读） <span class="sub">内容必须与来源资料一致；用于回答引用来源展示。</span></h2></div>
+            <div class="content-box" id="ud-content-text"></div>
+            <div class="inline-tip" style="margin-top:8px;">原文定位信息用于用户端“引用来源”展示：资料名称、知识单元标题、原文定位（标题路径 / 章节 / 行号 / 页码）。</div>
+          </div>
+
+          <!-- 来源资料与原文定位区 -->
+          <div class="card" style="background:#FAFAFA;">
+            <div class="card-title"><h2>来源资料与原文定位 <span class="sub">每个知识单元必须保留来源资料与原文定位信息。</span></h2></div>
+            <div id="ud-source"></div>
+            <div class="inline-tip" style="margin-top:6px;">来源资料或原文定位信息为引用来源展示依据；不可为空（由资料解析生成）。</div>
+          </div>
+
+          <!-- 最近索引任务（只读，非知识单元状态） -->
+          <div class="card">
+            <div class="card-title"><h2>最近索引任务 <span class="sub">来自 import_job（类型=index）；仅提示任务进度，不是知识单元状态。</span></h2></div>
+            <div id="ud-job"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 下架二次确认弹层（04/05 共用；取消/确认下架） -->
+      <div class="modal-mask" id="confirm-mask" aria-hidden="true">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+          <div class="modal-title" id="confirm-title">确认下架</div>
+          <div class="modal-body" id="confirm-text">下架后用户端不再检索与引用，记录保留</div>
+          <div class="modal-actions">
+            <button class="btn" id="btn-confirm-cancel" type="button">取消</button>
+            <button class="btn danger" id="btn-confirm-ok" type="button">确认下架</button>
+          </div>
+        </div>
+      </div>
 
       <!-- 预留占位视图：模块 2 未接入时 #units / #unit/ 路由显示此提示（不报错） -->
       <section class="view" data-view="placeholder" data-module="0">
@@ -1157,6 +1306,527 @@
   handleRoute();
 })();
 </script>
-<!-- ================= 模块 2 脚本追加点（04～05 视图与交互由模块 2 追加） ================= -->
+<script>
+/*
+ * 知识单元管理脚本（模块 2 · 管理端 04～05 视图）
+ * 复用模块 1 暴露的 window.TravelAdmin（apiGet/apiPost、esc、fmtTime、publishStatusTag 等）。
+ * 路由：#units[?source_material_id=] → 04 知识单元列表；#unit/{unit_id} → 05 知识单元详情。
+ * 规则：
+ *   - 操作按钮按当前状态只显示：待发布 → [发布][查看]；已发布 → [下架][查看]；已下架 → [查看]；
+ *   - [发布] 只投递索引任务（单元保持 待发布、chunk_id 为空）；成功后提示“已提交索引任务”并刷新；
+ *   - [下架] 必须先弹二次确认弹层，确认后调用下架接口（成功或 5003 均显示 message 并刷新）；
+ *   - 列表状态轻提示“索引任务：待执行/执行中/成功/失败（可重试）”来自 latest_index_job，
+ *     不是知识单元状态；不新增任何状态枚举字样。
+ */
+(function () {
+  "use strict";
+
+  var T = window.TravelAdmin;
+  if (!T) { return; }
+  var esc = T.esc, fmtTime = T.fmtTime, fmtChunkShort = T.fmtChunkShort;
+  var apiGet = T.apiGet, apiPost = T.apiPost;
+
+  // 正在提交中的单元（防重复点击）
+  var actionBusy = {};
+
+  // ---------------- 公共：hash 查询参数解析 ----------------
+  /** 解析当前 hash 中 `?k=v&...` 的查询参数，返回对象。 */
+  function parseHashQuery() {
+    var hash = String(window.location.hash || "");
+    var idx = hash.indexOf("?");
+    var params = {};
+    if (idx < 0) { return params; }
+    hash.slice(idx + 1).split("&").forEach(function (pair) {
+      if (!pair) { return; }
+      var kv = pair.split("=");
+      var k = decodeURIComponent(kv[0] || "");
+      var v = decodeURIComponent(kv.slice(1).join("=") || "");
+      if (k) { params[k] = v; }
+    });
+    return params;
+  }
+
+  // ---------------- 公共：下架二次确认弹层 ----------------
+  var confirmCallback = null;
+  /** 打开确认弹层；点击 [确认下架] 执行 callback，[取消] 仅关闭。 */
+  function openConfirm(title, text, onOk) {
+    document.getElementById("confirm-title").textContent = title || "确认下架";
+    document.getElementById("confirm-text").textContent = text || "下架后用户端不再检索与引用，记录保留";
+    confirmCallback = onOk || null;
+    document.getElementById("confirm-mask").classList.add("open");
+  }
+  /** 关闭确认弹层并清空回调。 */
+  function closeConfirm() {
+    document.getElementById("confirm-mask").classList.remove("open");
+    confirmCallback = null;
+  }
+  document.getElementById("btn-confirm-cancel").addEventListener("click", closeConfirm);
+  document.getElementById("btn-confirm-ok").addEventListener("click", function () {
+    var cb = confirmCallback;
+    closeConfirm();
+    if (cb) { cb(); }
+  });
+
+  // ---------------- 公共：行内索引任务轻提示 ----------------
+  /**
+   * 根据最近一条 index 任务生成“索引任务：… ”轻提示 HTML。
+   * 任务状态只用既有枚举：待执行 / 执行中 / 成功 / 失败；失败时附“（可重试）”。
+   */
+  function jobHintHtml(job) {
+    if (!job) { return ""; }
+    var status = String(job.status || "");
+    var text = "索引任务：" + status;
+    var cls = "job-hint";
+    if (status === "失败") { text = "索引任务：失败（可重试）"; cls = "job-hint err"; }
+    return '<div class="' + cls + '">' + esc(text) + "</div>";
+  }
+
+  // ---------------- 公共：发布 / 下架动作 ----------------
+  // 记录当前是否停留在 05 详情页及其单元编号（用于操作后刷新详情）
+  var detailState = { unitId: "" };
+
+  /**
+   * 执行发布：POST /api/units/{id}/publish。
+   * 成功提示“已提交索引任务”并刷新；3002/3004 等显示服务端 message 并刷新。
+   */
+  function doPublish(unitId, btn) {
+    if (actionBusy[unitId]) { return; }
+    actionBusy[unitId] = true;
+    if (btn) { btn.disabled = true; }
+    apiPost("/api/units/" + encodeURIComponent(unitId) + "/publish", {}).then(function () {
+      T.toast("已提交索引任务");
+    }, function (err) {
+      T.toast(err && err.message ? err.message : "发布失败，请重试");
+    }).then(function () {
+      delete actionBusy[unitId];
+      if (btn) { btn.disabled = false; }
+      refreshUnitViews(unitId);
+    });
+  }
+
+  /** 执行下架（已确认）：POST /api/units/{id}/unpublish；成功或 5003 都显示 message 并刷新。 */
+  function doUnpublish(unitId) {
+    if (actionBusy[unitId]) { return; }
+    actionBusy[unitId] = true;
+    apiPost("/api/units/" + encodeURIComponent(unitId) + "/unpublish", {}).then(function () {
+      T.toast("已下架，清理任务已提交");
+    }, function (err) {
+      T.toast(err && err.message ? err.message : "下架失败，请重试");
+    }).then(function () {
+      delete actionBusy[unitId];
+      refreshUnitViews(unitId);
+    });
+  }
+
+  /** 操作完成后刷新当前可见视图（列表始终刷新；若在详情页且为同一单元则刷新详情）。 */
+  function refreshUnitViews(unitId) {
+    var hash = String(window.location.hash || "");
+    if (/^#unit\//.test(hash)) {
+      if (detailState.unitId === unitId) { loadUnitDetail(unitId); }
+      return;
+    }
+    if (/^#units(\?|$)/.test(hash)) {
+      loadUnitList();
+    }
+  }
+
+  // ---------------- 04 知识单元列表 ----------------
+  var unitListState = { page: 1, pageSize: 10, total: 0, loading: false, seq: 0 };
+  var materialOptionsPromise = null;
+  var categoriesLoaded = false;
+
+  /** 加载来源资料下拉选项（GET /api/materials?page=1&pageSize=100）；失败仅保留“全部资料”。 */
+  function ensureMaterialOptions() {
+    if (materialOptionsPromise) { return materialOptionsPromise; }
+    var sel = document.getElementById("u-f-material");
+    materialOptionsPromise = apiGet("/api/materials?page=1&pageSize=100").then(function (data) {
+      var items = (data && data.items) || [];
+      var prev = sel.value;
+      var html = '<option value="">全部资料</option>';
+      items.forEach(function (m) {
+        html += '<option value="' + esc(m.material_id) + '">' + esc(m.title || m.material_id) + "</option>";
+      });
+      sel.innerHTML = html;
+      if (prev) { sel.value = prev; }
+    }).catch(function () {
+      // 读取失败：保持“全部资料”唯一选项
+    });
+    return materialOptionsPromise;
+  }
+
+  /** 加载分类下拉选项（/api/meta/categories + 五类兜底）。 */
+  function ensureCategoryOptions() {
+    if (categoriesLoaded) { return; }
+    categoriesLoaded = true;
+    T.getCategories().then(function (items) {
+      var sel = document.getElementById("u-f-category");
+      var prev = sel.value;
+      var html = '<option value="">全部分类</option>';
+      items.forEach(function (c) {
+        html += '<option value="' + esc(c.code) + '">' + esc(c.name) + "</option>";
+      });
+      sel.innerHTML = html;
+      if (prev) { sel.value = prev; }
+    });
+  }
+
+  /** 组装 04 列表查询参数（来自筛选区控件）。 */
+  function collectUnitFilters() {
+    return {
+      source_material_id: document.getElementById("u-f-material").value || "",
+      category_code: document.getElementById("u-f-category").value || "",
+      publish_status: document.getElementById("u-f-status").value || "",
+      keyword: (document.getElementById("u-f-keyword").value || "").trim()
+    };
+  }
+
+  /** 渲染 04 列表状态位（loading/error/empty）。 */
+  function renderUnitListState(kind, message) {
+    var box = document.getElementById("unit-list-state");
+    if (kind === "loading") {
+      box.innerHTML = '<div class="state-box">正在加载知识单元列表……</div>';
+    } else if (kind === "error") {
+      box.innerHTML = '<div class="state-box">' + esc(message || "知识单元列表加载失败") +
+        '<div class="actions"><button class="btn small" id="btn-unit-retry" type="button">重试</button></div></div>';
+      var retry = document.getElementById("btn-unit-retry");
+      if (retry) { retry.addEventListener("click", function () { loadUnitList(); }); }
+    } else if (kind === "empty") {
+      box.innerHTML = '<div class="state-box">暂无符合条件的知识单元，可调整筛选条件。</div>';
+    } else {
+      box.innerHTML = "";
+    }
+  }
+
+  /** 生成 04 列表行操作按钮（按发布状态只显示允许的操作）。 */
+  function unitRowActionsHtml(u) {
+    var unitId = esc(u.unit_id);
+    var status = String(u.publish_status || "");
+    var html = '<div class="unit-actions">';
+    if (status === "待发布") {
+      html += '<button class="btn small primary" data-unit-publish="' + unitId + '" type="button">发布</button>';
+    } else if (status === "已发布") {
+      html += '<button class="btn small danger" data-unit-unpublish="' + unitId + '" type="button">下架</button>';
+    }
+    html += '<button class="btn small" data-view-unit="' + unitId + '" type="button">查看</button>';
+    html += "</div>";
+    return html;
+  }
+
+  /** 渲染 04 列表表格、状态位与分页。 */
+  function renderUnitList(items, total) {
+    var tbody = document.getElementById("unit-tbody");
+    if (!items || !items.length) {
+      tbody.innerHTML = "";
+      renderUnitListState("empty");
+      document.getElementById("unit-pager").style.display = "none";
+      document.getElementById("unit-list-summary").textContent = "共 0 条知识单元";
+      return;
+    }
+    renderUnitListState("");
+    var html = [];
+    items.forEach(function (u) {
+      var sourceTitle = u.source_material_title || u.source_material_id || "";
+      var sourceHtml = u.source_material_id
+        ? '<a class="link" href="#material/' + encodeURIComponent(u.source_material_id) + '">' + esc(sourceTitle) + "</a>"
+        : esc(sourceTitle || "—");
+      html.push(
+        "<tr>" +
+          "<td>" + esc(u.unit_id) + "</td>" +
+          "<td>" + esc(u.title) + "</td>" +
+          "<td>" + sourceHtml + "</td>" +
+          "<td>" + esc(u.category_name || u.category_code || "") + "</td>" +
+          "<td>" + esc(u.source_material_version || "") + "</td>" +
+          "<td>" + T.publishStatusTag(u.publish_status) + jobHintHtml(u.latest_index_job) + "</td>" +
+          "<td>" + esc(fmtTime(u.updated_at)) + "</td>" +
+          "<td>" + esc(u.chunk_id ? fmtChunkShort(u.chunk_id) : "—（空）") + "</td>" +
+          "<td>" + unitRowActionsHtml(u) + "</td>" +
+        "</tr>"
+      );
+    });
+    tbody.innerHTML = html.join("");
+    // 正在提交的按钮置灰（渲染后按 actionBusy 同步）
+    Object.keys(actionBusy).forEach(function (uid) {
+      if (!actionBusy[uid]) { return; }
+      var btns = tbody.querySelectorAll('[data-unit-publish="' + uid + '"],[data-unit-unpublish="' + uid + '"]');
+      for (var i = 0; i < btns.length; i++) { btns[i].disabled = true; }
+    });
+    document.getElementById("unit-list-summary").textContent =
+      "编号、标题、来源资料、分类、版本、发布状态（附索引任务轻提示）、更新时间、chunk_id、操作（查看 / 发布 / 下架）。";
+
+    var totalPages = Math.max(1, Math.ceil(total / unitListState.pageSize));
+    document.getElementById("unit-pager").style.display = "";
+    document.getElementById("unit-pager-total").textContent = "共 " + total + " 条";
+    document.getElementById("unit-pager-page").textContent = "第 " + unitListState.page + " / " + totalPages + " 页";
+    document.getElementById("btn-unit-prev").disabled = unitListState.page <= 1;
+    document.getElementById("btn-unit-next").disabled = unitListState.page >= totalPages;
+  }
+
+  /** 加载 04 知识单元列表（按当前筛选条件与页码）。 */
+  function loadUnitList() {
+    if (unitListState.loading) { return; }
+    unitListState.loading = true;
+    var seq = ++unitListState.seq;
+    var btnQuery = document.getElementById("btn-unit-query");
+    if (btnQuery) { btnQuery.disabled = true; }
+    renderUnitListState("loading");
+    var f = collectUnitFilters();
+    var params = [];
+    ["source_material_id", "category_code", "publish_status", "keyword"].forEach(function (k) {
+      if (f[k]) { params.push(k + "=" + encodeURIComponent(f[k])); }
+    });
+    params.push("page=" + encodeURIComponent(unitListState.page));
+    params.push("pageSize=" + encodeURIComponent(unitListState.pageSize));
+    var url = "/api/units?" + params.join("&");
+    apiGet(url).then(function (data) {
+      if (seq !== unitListState.seq) { return; }
+      unitListState.total = Number(data.total || 0);
+      unitListState.page = Number(data.page || unitListState.page);
+      renderUnitList(data.items || [], unitListState.total);
+    }).catch(function (err) {
+      if (seq !== unitListState.seq) { return; }
+      document.getElementById("unit-tbody").innerHTML = "";
+      document.getElementById("unit-pager").style.display = "none";
+      renderUnitListState("error", err && err.message ? err.message : "知识单元列表加载失败");
+    }).then(function () {
+      unitListState.loading = false;
+      if (btnQuery) { btnQuery.disabled = false; }
+    });
+  }
+
+  /** 初始化 04 列表视图：填充下拉、绑定筛选/分页/行内操作事件。 */
+  function initUnitListView() {
+    ensureCategoryOptions();
+    ensureMaterialOptions();
+    document.getElementById("btn-unit-query").addEventListener("click", function () {
+      unitListState.page = 1;
+      loadUnitList();
+    });
+    document.getElementById("btn-unit-reset").addEventListener("click", function () {
+      document.getElementById("u-f-material").value = "";
+      document.getElementById("u-f-category").value = "";
+      document.getElementById("u-f-status").value = "";
+      document.getElementById("u-f-keyword").value = "";
+      unitListState.page = 1;
+      loadUnitList();
+    });
+    document.getElementById("btn-unit-refresh").addEventListener("click", function () {
+      loadUnitList();
+    });
+    document.getElementById("btn-unit-prev").addEventListener("click", function () {
+      if (unitListState.page > 1) { unitListState.page -= 1; loadUnitList(); }
+    });
+    document.getElementById("btn-unit-next").addEventListener("click", function () {
+      var totalPages = Math.max(1, Math.ceil(unitListState.total / unitListState.pageSize));
+      if (unitListState.page < totalPages) { unitListState.page += 1; loadUnitList(); }
+    });
+    // 行内操作事件委托：[发布]、[下架]、[查看]
+    document.getElementById("unit-tbody").addEventListener("click", function (ev) {
+      var target = ev.target;
+      if (!target || !target.getAttribute) { return; }
+      var pubId = target.getAttribute("data-unit-publish");
+      if (pubId) { doPublish(pubId, target); return; }
+      var unpubId = target.getAttribute("data-unit-unpublish");
+      if (unpubId) {
+        openConfirm("确认下架", "下架后用户端不再检索与引用，记录保留", function () { doUnpublish(unpubId); });
+        return;
+      }
+      var viewId = target.getAttribute("data-view-unit");
+      if (viewId) { window.location.hash = "#unit/" + encodeURIComponent(viewId); }
+    });
+  }
+
+  // ---------------- 05 知识单元详情 ----------------
+  /** 渲染 05 详情加载/错误状态位。 */
+  function renderUnitDetailState(kind, message) {
+    var card = document.getElementById("ud-state-card");
+    var box = document.getElementById("ud-state-box");
+    var content = document.getElementById("ud-content");
+    if (kind === "loading") {
+      card.style.display = "";
+      content.style.display = "none";
+      box.innerHTML = "正在加载知识单元详情……";
+    } else if (kind === "error") {
+      card.style.display = "";
+      content.style.display = "none";
+      var isMissing = /不存在/.test(message || "");
+      var actionHtml = isMissing
+        ? '<div class="actions"><button class="btn small" id="btn-ud-go-list" type="button">返回知识单元列表</button></div>'
+        : '<div class="actions"><button class="btn small" id="btn-ud-retry" type="button">重试</button></div>';
+      box.innerHTML = esc(message || "知识单元详情加载失败") + actionHtml;
+      var retry = document.getElementById("btn-ud-retry");
+      if (retry) { retry.addEventListener("click", function () { loadUnitDetail(detailState.unitId); }); }
+      var goList = document.getElementById("btn-ud-go-list");
+      if (goList) { goList.addEventListener("click", function () { window.location.hash = "#units"; }); }
+    } else {
+      card.style.display = "none";
+      content.style.display = "";
+    }
+  }
+
+  /** 格式化原文定位信息：标题路径 + 起止行号 + 可选页码。 */
+  function formatLocator(locator) {
+    if (!locator || typeof locator !== "object") { return "—"; }
+    var parts = [];
+    if (Object.prototype.toString.call(locator.title_path) === "[object Array]" && locator.title_path.length) {
+      parts.push("标题路径：" + locator.title_path.join(" › "));
+    }
+    var startLine = locator.start_line;
+    var endLine = locator.end_line;
+    if (startLine !== undefined && startLine !== null) {
+      if (endLine !== undefined && endLine !== null) {
+        parts.push("行号：第 " + startLine + "~" + endLine + " 行");
+      } else {
+        parts.push("行号：第 " + startLine + " 行");
+      }
+    }
+    if (locator.page !== undefined && locator.page !== null) {
+      parts.push("页码：第 " + locator.page + " 页");
+    }
+    return parts.length ? parts.join("；") : "—";
+  }
+
+  /** 渲染 05 详情基本信息网格（来源版本只在其中出现一处）。 */
+  function renderUnitBasic(u) {
+    var sourceTitle = u.source_material_title || u.source_material_id || "—";
+    var sourceHtml = u.source_material_id
+      ? '<a class="link" href="#material/' + encodeURIComponent(u.source_material_id) + '">' + esc(sourceTitle) + "</a>"
+      : esc(sourceTitle);
+    var sectionText = u.source_section_id ? esc(u.source_section_id) : "—";
+    var pathText = (u.section_title_path && u.section_title_path.length)
+      ? "（标题路径：" + esc(u.section_title_path.join(" › ")) + "）" : "";
+    var chunkText = u.chunk_id ? esc(u.chunk_id) : "—（待发布为空；发布并写入索引成功后生成）";
+    var items = [
+      ["编号", esc(u.unit_id)],
+      ["标题", esc(u.title)],
+      ["分类", esc((u.category_name || "") + "（" + (u.category_code || "") + "）")],
+      ["发布状态", T.publishStatusTag(u.publish_status)],
+      ["来源资料", sourceHtml],
+      ["来源版本", esc(u.source_material_version || "—")],
+      ["来源资料ID", esc(u.source_material_id || "—")],
+      ["来源 Section", sectionText + pathText],
+      ["原文定位信息", esc(formatLocator(u.source_locator))],
+      ["单元 ID", esc(u.unit_id)],
+      ["chunk_id", chunkText],
+      ["发布时间 published_at", esc(u.published_at ? fmtTime(u.published_at) : "—（发布成功后记录）")],
+      ["更新时间", esc(fmtTime(u.updated_at))],
+      ["面包屑", esc(u.breadcrumb || "—")]
+    ];
+    document.getElementById("ud-basic").innerHTML = items.map(function (pair) {
+      return '<div class="kv"><span class="k">' + esc(pair[0]) + '</span><span class="v">' + pair[1] + "</span></div>";
+    }).join("");
+  }
+
+  /** 渲染 05 详情来源资料与原文定位区（不重复展示来源版本）。 */
+  function renderUnitSource(u) {
+    var sourceTitle = u.source_material_title || u.source_material_id || "—";
+    var sourceHtml = u.source_material_id
+      ? '<a class="link" href="#material/' + encodeURIComponent(u.source_material_id) + '">' + esc(sourceTitle) + "</a>"
+      : esc(sourceTitle);
+    var sectionText = u.source_section_id ? esc(u.source_section_id) : "—";
+    var pathList = (u.section_title_path && u.section_title_path.length)
+      ? u.section_title_path.join(" › ")
+      : ((u.source_locator && u.source_locator.title_path) || []).join(" › ");
+    var html = "" +
+      '<div class="kv"><span class="k">来源资料</span><span class="v">' + sourceHtml + "</span></div>" +
+      '<div class="kv"><span class="k">来源 Section</span><span class="v">' + sectionText +
+        (pathList ? "（标题路径：" + esc(pathList) + "）" : "") + "</span></div>" +
+      '<div class="kv"><span class="k">定位</span><span class="v">' + esc(formatLocator(u.source_locator)) + "</span></div>";
+    document.getElementById("ud-source").innerHTML = html;
+  }
+
+  /** 渲染 05 详情最近索引任务（只读状态/错误/耗时）。 */
+  function renderUnitJob(job) {
+    var box = document.getElementById("ud-job");
+    if (!job) {
+      box.innerHTML = '<div class="muted">暂无索引任务记录。</div>';
+      return;
+    }
+    var html = "<div>" +
+      '<span class="muted">任务：' + esc(job.job_id || "—") + "（类型 " + esc(job.job_type || "index") + "）</span>&nbsp;&nbsp;" +
+      "任务状态：" + T.jobStatusTag(job.status) + "&nbsp;&nbsp;" +
+      '<span class="muted">耗时：' + esc(job.elapsed_ms === null || job.elapsed_ms === undefined ? "—" : (Number(job.elapsed_ms) / 1000).toFixed(1) + " 秒") + "</span>&nbsp;&nbsp;" +
+      '<span class="muted">创建：' + esc(fmtTime(job.created_at)) + "</span>&nbsp;&nbsp;" +
+      '<span class="muted">结束：' + esc(fmtTime(job.finished_at)) + "</span>" +
+      "</div>";
+    if (job.error) {
+      html += '<div class="err-text" style="margin-top:6px;">失败原因：' + esc(job.error) + "</div>";
+    }
+    box.innerHTML = html;
+  }
+
+  /** 按当前状态设置 05 详情页头按钮显示（待发布只显示 [发布]；已发布只显示 [下架]；已下架都不显示）。 */
+  function renderUnitDetailActions(u) {
+    var status = String(u.publish_status || "");
+    document.getElementById("btn-ud-publish").style.display = status === "待发布" ? "" : "none";
+    document.getElementById("btn-ud-unpublish").style.display = status === "已发布" ? "" : "none";
+  }
+
+  /** 加载 05 知识单元详情（GET /api/units/{unit_id}）。 */
+  function loadUnitDetail(unitId) {
+    detailState.unitId = unitId;
+    renderUnitDetailState("loading");
+    document.getElementById("ud-title").textContent = "知识单元详情";
+    document.getElementById("ud-status-tag").innerHTML = "";
+    document.getElementById("btn-ud-publish").style.display = "none";
+    document.getElementById("btn-ud-unpublish").style.display = "none";
+    apiGet("/api/units/" + encodeURIComponent(unitId)).then(function (data) {
+      var u = (data && data.unit) || {};
+      document.getElementById("ud-title").textContent = u.title || "知识单元详情";
+      document.getElementById("ud-status-tag").innerHTML = T.publishStatusTag(u.publish_status);
+      renderUnitDetailActions(u);
+      renderUnitBasic(u);
+      // 知识内容只读（textContent 防注入）
+      document.getElementById("ud-content-text").textContent = u.content || "";
+      renderUnitSource(u);
+      renderUnitJob(data.latest_index_job);
+      renderUnitDetailState("ready");
+    }).catch(function (err) {
+      var msg = err && err.message ? err.message : "知识单元详情加载失败";
+      if (err && err.code === 3001) { msg = "知识单元不存在或已失效"; }
+      renderUnitDetailState("error", msg);
+    });
+  }
+
+  /** 初始化 05 详情视图按钮事件。 */
+  function initUnitDetailView() {
+    document.getElementById("btn-ud-back").addEventListener("click", function () {
+      window.location.hash = "#units";
+    });
+    document.getElementById("btn-ud-publish").addEventListener("click", function () {
+      if (!detailState.unitId) { return; }
+      doPublish(detailState.unitId, this);
+    });
+    document.getElementById("btn-ud-unpublish").addEventListener("click", function () {
+      var unitId = detailState.unitId;
+      if (!unitId) { return; }
+      openConfirm("确认下架", "下架后用户端不再检索与引用，记录保留", function () { doUnpublish(unitId); });
+    });
+  }
+
+  // ---------------- 注册模块 2 路由 ----------------
+  T.registerRoute(/^#units(\?|$)/, function () {
+    ensureCategoryOptions();
+    var params = parseHashQuery();
+    var presetMaterial = params.source_material_id;
+    ensureMaterialOptions().then(function () {
+      if (presetMaterial !== undefined) {
+        document.getElementById("u-f-material").value = presetMaterial;
+        unitListState.page = 1;
+      }
+      loadUnitList();
+    });
+    return "units";
+  });
+  T.registerRoute(/^#unit\/([^/?]+)/, function (match) {
+    loadUnitDetail(decodeURIComponent(match[1]));
+    return "unit-detail";
+  });
+
+  initUnitListView();
+  initUnitDetailView();
+  // 模块 2 路由注册完成后重新解析当前 hash（初始 hash 若为 #units / #unit/ 走模块 2 视图）
+  T.route();
+})();
+</script>
 </body>
 </html>
