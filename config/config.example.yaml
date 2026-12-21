@@ -1,0 +1,103 @@
+# 旅游知识库配置模板（config/config.example.yaml）
+# 用法：复制为 config/config.yaml 后按环境修改；密钥类配置不要写在这里，统一放 .env。
+# 优先级：环境变量 > .env > config/config.yaml > 代码默认值
+# 环境变量名 = 配置键大写、点号换下划线，例如 qa.question_max_length → QA_QUESTION_MAX_LENGTH
+
+# ---------------- 存储 ----------------
+sqlite:
+  path: data/app.db
+
+mongodb:
+  uri: mongodb://192.168.10.150:27017
+  db: travel_kb
+  collection_traces: traces
+  collection_qa_records: qa_records
+
+milvus:
+  uri: http://192.168.10.150:19530
+  collection: travel_kb_chunks
+  dense_dim: 1024
+
+minio:
+  endpoint: 192.168.10.150:9000
+  bucket: travel-kb
+  # access_key / secret_key 只从 .env 或环境变量读取，不写入本文件
+
+# ---------------- 资料与分块 ----------------
+material:
+  allow_pdf: false          # PDF 解析开关（C6 待确认，默认关闭）
+  max_file_size_mb: 10      # 上传文件大小上限（MB，模块 1 T3）
+
+chunk:
+  target_tokens: "300~600"  # 分块目标 token 区间（D5）
+  overlap_ratio: 0.12       # 重叠比例（10%~15%，D5 默认取 0.12）
+
+# ---------------- 嵌入 / 重排 / 大模型 ----------------
+embedding:
+  provider: local           # local（BGE-M3 本地 CPU）/ api
+  model_name: BAAI/bge-m3
+  model_version: "1.0"
+  batch_size: 16
+  max_concurrency: 2
+
+rerank:
+  enabled: false            # P1 默认关闭
+  model_name: BAAI/bge-reranker-base
+  timeout: 10
+
+llm:
+  provider: openai_compatible
+  # model / api_base / api_key 只放 .env
+  timeout: 60
+  max_retries: 2
+  max_concurrency: 5
+
+# ---------------- 在线查询链 ----------------
+rewrite:
+  enabled: false            # P1 默认关闭（P0 直通原问题）
+
+retrieval:
+  k_per_lane: 20
+  top_n: 5
+  token_budget: 4000
+  rrf_k: 60
+
+abstain:
+  threshold: 0.25           # 拒答阈值（D8，作用于召回相似度分/重排分，待评测校准）
+  score_source: dense_max   # dense_max / rerank
+
+qa:
+  question_max_length: 1000
+  rate_limit_per_minute: 5
+
+query:
+  timeout_ms: 8000
+  first_token_timeout_ms: 3000
+
+cache:
+  enabled: true
+  capacity: 512
+
+# ---------------- Worker ----------------
+worker:
+  poll_interval_sec: 2
+  concurrency: 1
+  orphan_timeout_sec: 300
+
+# ---------------- 服务与日志 ----------------
+server:
+  host: 127.0.0.1           # 仅本机可访问；部署 VM 时改为内网地址（C2 待确认）
+  port: 8000
+
+logging:
+  path: data/logs/app.log
+  level: INFO
+  keep_days: 7
+
+# ---------------- 评测（模块 9，P1） ----------------
+eval:
+  judge_model: ""           # 留空时回退 llm.model
+  top_k_list: [5, 20]
+  judge_temperature: 0
+  concurrency: 1
+  sample_ratio: 1.0
