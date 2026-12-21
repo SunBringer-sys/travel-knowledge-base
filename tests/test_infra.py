@@ -776,7 +776,10 @@ def test_vector_store_search_returns_only_row_fields_and_score():
     assert call["anns_field"] == "dense"
     assert call["expr"] == DEFAULT_FILTER_EXPR
     assert call["limit"] == 5
-    assert call["output_fields"] == SEARCH_OUTPUT_FIELDS
+    # output_fields 只传真实 schema 字段（ROW_FIELDS 10 个），不含由命中项自带的 score
+    assert call["output_fields"] == list(ROW_FIELDS)
+    assert "score" not in call["output_fields"]
+    assert len(call["output_fields"]) == len(ROW_FIELDS)
     # 稀疏路 & 分类过滤追加
     rows_s = store.search_sparse({"浦东": 0.5}, k=20, filters=build_filter_expr("transport"))
     assert fake_coll.search_calls[-1]["anns_field"] == "sparse"

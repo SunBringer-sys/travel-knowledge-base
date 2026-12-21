@@ -295,13 +295,16 @@ class MilvusVectorStore:
                 params = {"metric_type": "COSINE", "params": {"ef": 64}}
             else:
                 params = {"metric_type": "IP", "params": {}}
+            # Milvus 的 output_fields 只能列 schema 字段，score 由命中项自带（hit.score），
+            # 不能写入 output_fields（真实 Milvus 2.5.5 列 score 会报 field score not exist）；
+            # 因此这里只传 ROW_FIELDS 10 个行字段，score 仍在 _hit_to_row 中经 _hit_score 提取。
             results = coll.search(
                 data=[vector],
                 anns_field=field,
                 param=params,
                 limit=int(k),
                 expr=expr,
-                output_fields=list(SEARCH_OUTPUT_FIELDS),
+                output_fields=list(ROW_FIELDS),
             )
         except BizError:
             raise
