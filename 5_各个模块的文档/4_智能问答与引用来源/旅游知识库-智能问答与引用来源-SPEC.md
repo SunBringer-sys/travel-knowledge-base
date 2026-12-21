@@ -1,6 +1,6 @@
 # 旅游知识库 · 智能问答与引用来源 SPEC
 
-> 版本：v1.2（2026-12-21 评审修正）
+> 版本：v1.3（2026-12-21 评审修正）
 > 所属模块：模块 4（用户端 07 页主体）
 > 依据：`1_PRD/旅游知识库PRD.md` 5.2.2/5.2.3/5.3.1/5.3.2、`3_概要设计/数据实体设计.md` 5.6 QaRecord/5.7 MissedQuestion/6.5～6.12、`3_概要设计/旅游知识库概要设计总纲.md` 3.5/4.1/5.3/6.3/6.4/7.3/7.4/8.1～8.3/10.1（D1/D3/D11/D12/D14/D16）、`2_原型图/用户端/07-智能问答页-结果页.pen`、`5_各个模块的文档/3_首页与问答入口/旅游知识库-首页与问答入口-SPEC.md`（`qa.html?q=...&ask=1` 交接）
 
@@ -125,7 +125,7 @@
 
 - `Trace`：`trace_id`（PK，系统生成，如 `trc_0001`）、`query`（查询文本）、`events`（`array<TraceEvent>`，初始化空数组）、`created_at`。
 - `TraceEvent`：`step`、`input`、`output`、`elapsed_ms`、`error`。
-- 本期 `events` 的 `step` 依次至少包含：
+- 走完检索生成主流程的请求，`Trace.events` 的 `step` 依次包含 8 步：
   - `rewrite`（P0 直通原问题，输出 `SubQuery`）
   - `route`（输出 `RoutePlan`）
   - `recall:dense`、`recall:sparse`（并发两路；输出 `ScoredChunk` 列表；单路异常 `error` 记录、该路结果为空）
@@ -133,6 +133,7 @@
   - `rerank`（P0 跳过/直通，输出融合序并标注 `skipped=true`；P1 启用后输出重排结果；失败降级为融合序并记录 `error`）
   - `context`（输出 `ContextBlock` 列表）
   - `generate`（输出 `Answer` 摘要/引用与 `abstained`；失败记录 `error`）
+- 短路路径（`RoutePlan.strategy=abstain` / `direct`）按实际步骤只记录 `rewrite`、`route`、`generate` 3 步（不做假事件）。
 - Trace 写入由模块 7 `tracer.py` 提供（`trace.add(...)`、保存到 MongoDB）；本模块的 `routes_qa.py` 触发一次查询链调用；Trace 落库失败只记日志、不阻塞回答。
 
 ### 3.4 其余契约对象（只读引用，随 Trace 落库）
@@ -420,7 +421,7 @@ data: {"code":5004,"message":"回答生成失败，请稍后重试","trace_id":"
 - [ ] 生成失败分支：写 QaRecord（`abstained=true`、`citations=[]`、`hit_material` 按默认口径）与 Trace（`error`），**不写 `MissedQuestion`**。
 - [ ] 成功后落库顺序：先写 QaRecord/Trace，再发 `done`；`done.persisted=true`；MongoDB 写入失败时 `done.persisted=false` 且日志有错误记录。
 - [ ] 每次成功请求均写入一条 `QaRecord`（含 `question`、`query`、`answer`、`hit_material`、`citation_count`、`trace_id`、`asked_at`）与一条 `Trace`（`trace_id`、`query`、`events`、`created_at`）；`Query.session_id` 为 UUID、`user_id="anonymous"`、`acl=["public"]`。
-- [ ] `Trace.events` 依次包含 `rewrite`、`route`、`recall:dense`、`recall:sparse`、`fuse`、`rerank`、`context`、`generate` 步骤事件（每步含 `input`/`output`/`elapsed_ms`/`error`）；单路召回失败该步 `error` 非空、其余步骤继续。
+- [ ] 走完检索生成主流程的请求 `Trace.events` 依次包含 `rewrite`、`route`、`recall:dense`、`recall:sparse`、`fuse`、`rerank`、`context`、`generate` 8 步（每步含 `input`/`output`/`elapsed_ms`/`error`）；单路召回失败该步 `error` 非空、其余步骤继续；短路路径（`RoutePlan.strategy=abstain` / `direct`）按实际步骤记录（`rewrite`、`route`、`generate` 3 步）。
 
 ### 7.3 规则与边界验收
 
