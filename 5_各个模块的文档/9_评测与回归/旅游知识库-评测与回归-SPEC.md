@@ -1,6 +1,6 @@
 # 旅游知识库 · 评测与回归 SPEC
 
-> 版本：v1.0（2026-12-21）
+> 版本：v1.1（2026-12-21 评审修正）
 > 所属模块：模块 9（评测与回归，P1，无页面）
 > 依据：`1_PRD/旅游知识库PRD.md` 6.1/7.2/9.2 #12、`3_概要设计/数据实体设计.md` 5.6 QaRecord/5.7 MissedQuestion/6.11 TraceEvent/6.12 Trace、`3_概要设计/旅游知识库概要设计总纲.md` 3.4/8.3/8.5/9/10.1（D8/D12/D13）/10.2（C1/C7）、`5_各个模块的文档/0_模块Spec拆分清单.md`（模块 9）、模块 1～8 SPEC（`query_pipeline` 入口、Trace/QaRecord/MissedQuestion 字段、配置项、`Evaluator` Protocol、`eval/*` 归属）
 
@@ -19,11 +19,11 @@
   2. **检索指标用金标准块评估**（`gold_chunk_ids`），不用最终答案倒推；
   3. **每次改动只动一个变量**，改动前后跑同一评测集输出对比报告。
 - **先有评测数字，再进下一阶段**（RAG 教材 9.8；总纲 8.5、9 铁律）。
-- **不改业务链**：`query_pipeline.py`、各组件（`evaluator.py` 除外）、`infra/*`、`contracts/*`、`routes_*`、`import_pipeline.py` 只引用不改；不写业务代码。
+- **不改业务链**：`query_pipeline.py`、各组件（`evaluator.py` 除外）、`infra/*`、`contracts/*`、`routes_*`、`import_pipeline.py` 只引用不改；不写业务链代码（只写评测脚本 `run_eval.py` 与 `evaluator.py`）。
 - **不新增页面 / HTTP 接口 / 状态枚举 / 错误码**；不引入 LangChain / LangGraph / LlamaIndex 或新框架（纯 Python 脚本 + 复用已有 `query_pipeline`）。
 - **不自动修改配置**：评测脚本只输出报告，不自动改 `abstain.threshold`/`abstain.score_source` 等配置（人工据报告改配置并回写 Spec，T9）。
 - **评测不污染生产库**：默认 `--persist=false`（评测不写正式 `QaRecord`/`Trace`，T7）。
-- `eval/` 与 `rag/` 同级（总纲 3.4 目录结构）；`eval/` 目录下方已有 `rag/`、`resources/`、`data/`、`config/`、`tests/`。
+- 项目根目录下已有 `rag/`、`resources/`、`data/`、`config/`、`tests/` 等目录；`eval/` 与 `rag/` 同级（总纲 3.4 目录结构）。
 - 评测集版本化只增不改；样例依赖真实资料（C7）与模型供应商（C3）。
 - 配置项与 `Evaluator` Protocol 签名以模块 8 SPEC 与本 Spec 为准（eval 相关配置项待模块 8 配置表登记，T10）。
 
@@ -31,7 +31,7 @@
 
 - 目录与文件：`eval/dataset/`（评测集 JSONL，版本化）、`eval/run_eval.py`、`eval/reports/`（报告 `.md` + `.json`）、`eval/README.md`（可选）。
 - 组件：`rag/components/evaluator.py`（实现 `contracts/protocols.py` 已定义的 `Evaluator` Protocol：`evaluate(...) -> dict`）。
-- 数据：只读引用 `Trace`（含 `TraceEvent.output` 的 SubQuery/RoutePlan/ScoredChunk/ContextBlock）、`QaRecord`、`MissedQuestion`；读取配置快照；不写业务库（默认 `--persist=false`）。
+- 数据：只读引用 `Trace`（含 `TraceEvent.output` 的 SubQuery/RoutePlan/ScoredChunk/ContextBlock）、`QaRecord`、`MissedQuestion`；读取配置快照；默认 `--persist=false` 时经依赖注入的内存捕获器收集本次 `Trace`/`QaRecord`/`MissedQuestion`，不写 MongoDB/SQLite。
 - 非页面：无页面、无 HTTP 接口。
 
 ### 0.4 相关文档
@@ -56,7 +56,7 @@
 | T4 | LLM-as-judge 模型与判分一致性抽检（总纲 C3） | 默认用配置的大模型（`llm`）作为判分模型（`eval.judge_model` 可单独配置，默认同 `llm.model`）；主观题（忠实度、正确率、完整性、引用准确率）先由 LLM 判分 + 人工抽检 10%~20% 校验判分一致性（一致性阈值与抽样比例待确认） | 总纲 C3；RAG 教材 5.2 |
 | T5 | 端到端人工抽检样本量与通过标准 | 默认每次评测抽检 20 题（或全量 20%，取小），通过标准：答案可用、引用正确、拒答得当（主观评分 ≥ 通过线，具体量表待确认） | 总纲 8.5；RAG 教材 5.1 |
 | T6 | 评测耗时与并发（C1/C2） | 默认顺序执行（`eval.concurrency=1`），不并发调用模型；单题端到端依赖 D13（P95 ≤ 8 秒）与模型额度；全量 100 题预计数十分钟级，待 C1/C3 确认后可调并发 | 总纲 C1/C2/D13 |
-| T7 | 评测是否落库（写正式 QaRecord/Trace） | 默认 `--persist=false`：评测不写 `qa_records`/`traces`（仍可在内存中保留 Trace/QaRecord 供指标计算与报告，不落生产库）；如需留档可用 `--persist=true`（待确认） | 总纲 8.5；未拍板，默认值 |
+| T7 | 评测是否落库（写正式 QaRecord/Trace） | 默认 `--persist=false`：`run_eval.py` 通过依赖注入替换模块 8 `infra/doc_store.py`、`biz_repo.py`（内存版捕获器/假实现）来收集本次 `Trace`/`QaRecord`/`MissedQuestion`（不写 MongoDB/SQLite）；`--persist=true` 时用真实 `doc_store`/`biz_repo`（同时落库并收集，用于留档）；需模块 8 `infra` 支持可注入假实现（待确认） | 总纲 8.5；未拍板，默认值 |
 | T8 | 报告文件命名与格式 | 默认 `eval/reports/eval_YYYYMMDD_HHMMSS.md` + 同名 `.json`；`--baseline` 指定上一份 `.json` 做对比 | 总纲 8.5；未拍板，默认值 |
 | T9 | 拒答阈值 / `abstain.score_source` 校准流程 | 默认：评测脚本不自动改配置；人工据报告中的拒答正确率、误拒/漏拒分布调整 `abstain.threshold`/`abstain.score_source`，并回写模块 5/7/8 Spec | 总纲 D8/D12、8.5；PRD 9.2 #12 |
 | T10 | eval 相关配置项登记 | 默认新增 `eval.judge_model`、`eval.top_k_list`、`eval.judge_temperature`（默认 0）、`eval.concurrency`（默认 1）、`eval.sample_ratio`（默认 1.0，全量）；待模块 8 配置表登记 | 模块 8 §4.4；本 Spec |
@@ -152,7 +152,7 @@ class Evaluator:
   - `results`：每题运行结果快照列表，每项含 `answer`（Answer）、`trace`（Trace）、`qa_record`（QaRecord 或 `None`）、`missed_question`（MissedQuestion 或 `None`）、`failed`（bool，运行失败标记）。
 - **出参**：§3.3 的 `dict`（三层指标、`abstain_detail`、`bad_cases`、`counts`）。
 - **约束**：只读数据、不写库、不改业务链、不调 `query_pipeline`（由 `run_eval.py` 调用）；LLM-as-judge 判分可注入（假实现可替换，便于单测）；判分模型经 `llm_gateway` 调用（不直连 SDK）；函数带中文 docstring。
-- **判分方法**：忠实度/正确率/完整性/引用准确率默认由 LLM-as-judge 评分（提示词与评分量表放 `eval/` 内或 `resources/prompts/` 评测专用模板，**不改业务提示词**；T4）；可配置规则判分作为兜底/单测（如引用编号检查、拒答判定可直接规则计算）。
+- **判分方法**：忠实度/正确率/完整性/引用准确率默认由 LLM-as-judge 评分；评测专用判分提示词与评分量表放 `eval/prompts/`（或 `eval/` 内），不改 `resources/prompts/*`（模块 7 owner）（T4）；可配置规则判分作为兜底/单测（如引用编号检查、拒答判定可直接规则计算）。
 
 ### 4.2 `eval/run_eval.py` 命令行参数
 
@@ -162,15 +162,15 @@ class Evaluator:
 | `--limit` | int | 不限制 | 只跑前 N 题（调试用） |
 | `--out` | string | `eval/reports/eval_YYYYMMDD_HHMMSS.md` | 报告输出路径（同目录生成同名 `.json`） |
 | `--baseline` | string | 无 | 上一份报告 `.json` 路径；给出则输出指标对比 Δ |
-| `--persist` | bool | `false` | 是否写入正式 `QaRecord`/`Trace`（默认 `false`，不污染生产库；T7） |
+| `--persist` | bool | `false` | 是否写入正式 `QaRecord`/`Trace`：`false`（默认）时通过依赖注入用内存版 `doc_store`/`biz_repo` 捕获器收集 `Trace`/`QaRecord`/`MissedQuestion`（不写 MongoDB/SQLite）；`true` 时使用真实 `doc_store`/`biz_repo`（落库并收集，用于留档）；T7 |
 | `--config` | string | 默认配置 | 配置文件路径（可选；配置快照写入报告） |
 | `--mock` | bool | `false` | 使用假 infra/假 `query_pipeline` 跑通脚本（不调真实模型/向量库，用于自测；待确认） |
 | `--concurrency` | int | `eval.concurrency`（默认 1） | 并发评测题数（默认顺序执行；T6） |
 
 - **运行流程**：
   1. 读取配置（`infra/config.py`）与评测集（§3.1 校验字段）；记录配置快照到报告。
-  2. 逐题调用模块 7 `query_pipeline.ask(...)`（`--persist=false` 时不触发正式落库，或落库前后按配置开关控制；默认不写 `QaRecord`/`Trace`，仍收集内存中的 Trace/QaRecord 用于评测）；运行失败的题目标记 `failed=true`，**不中断全量**。
-  3. 收集每题 `Trace`/`QaRecord`/`MissedQuestion`（内存对象）。
+  2. 逐题调用模块 7 `query_pipeline.ask(...)`（通过依赖注入替换模块 8 `infra/doc_store.py`、`biz_repo.py`：`--persist=false` 用内存版捕获器/假实现，不写 MongoDB/SQLite；`--persist=true` 用真实 `doc_store`/`biz_repo`，落库并收集）；运行失败的题目标记 `failed=true`，**不中断全量**。
+  3. 收集每题 `Trace`/`QaRecord`/`MissedQuestion`（来自捕获器/真实仓储调用的返回对象）。
   4. 调 `Evaluator.evaluate(items, results)` 计算三层指标与坏例。
   5. 写报告 `.md` + `.json`（§4.3）；如给 `--baseline` 则加载基线并输出 Δ。
   6. 打印摘要（各指标值 + 报告路径）；退出码 0（运行完成，含部分题目失败）或非 0（评测集/配置/脚本级错误）。
@@ -252,7 +252,7 @@ class Evaluator:
 | 引用准确率（citation_accuracy） | 正文 `[n]` 与 `citations`/`ContextBlock` 是否指向正确内容、编号是否一致、是否引用未使用资料 | 规则校验（编号一致性、越界、未使用引用）+ LLM/人工抽检 | 引用实现 / 生成 |
 | 拒答正确率（abstain_accuracy） | **单独统计**：该拒就拒、不该拒就不拒（与 `expected_abstain` 比对） | 规则计算 | 阈值设置 / 拒答规则 / 检索质量 |
 
-- **拒答正确率单独统计（硬规矩 1）**：不混入答案正确率；报告单列一行；明细含 `should_abstain_total`、`actually_abstained`、`false_reject`（不该拒却拒）、`missed_reject`（该拒未拒）、`abstain_accuracy`、`false_reject_rate`、`missed_reject_rate`。应拒答题（`expected_abstain=true`）不计入答案正确率/忠实度的分母（或单列）。
+- **拒答正确率单独统计（硬规矩 1）**：不混入答案正确率；报告单列一行；明细含 `should_abstain_total`、`actually_abstained`、`false_reject`（不该拒却拒）、`missed_reject`（该拒未拒）、`abstain_accuracy`、`false_reject_rate`、`missed_reject_rate`。应拒答题（`expected_abstain=true`）不计入答案正确率/忠实度的分母。
 - 每题先按 `expected_abstain` 分类：应拒答题看拒答是否正确；应答题看检索/生成指标。
 
 **端到端**：
@@ -309,13 +309,13 @@ class Evaluator:
 - 默认顺序执行（`eval.concurrency=1`，T6）；全量耗时受 C1（VM 规格）/C3（模型额度）影响；单题端到端预算按 D13（P95 ≤ 8 秒）。
 - `--mock` 模式使用假 infra/假 `query_pipeline` 跑通脚本与报告生成（不调真实模型，不读真实 Milvus/MongoDB），用于开发自测与 CI（脚本级，待确认）。
 - 评测运行日志按总纲 7.6 记摘要（`run_eval.py` 可复用 `logging.py`，不打印密钥/完整提示词）。
-- 评测不写正式 `QaRecord`/`Trace`（`--persist=false` 默认，T7）；如开启 `--persist=true`，按正常落库路径记录（用于留档，注意会写入 `qa_records`/`traces`，待确认）。
+- **评测结果获取与 `--persist` 机制（依赖注入替换）**：`query_pipeline.ask(...)` 返回 `QueryResult`（不含 `trace`/`qa_record`/`missed_question` 对象）且默认先落库再返回；因此 `run_eval.py` 通过**依赖注入替换模块 8 `infra/doc_store.py`、`biz_repo.py`（内存版捕获器/假实现）**来收集本次 `Trace`/`QaRecord`/`MissedQuestion`：`--persist=false`（默认）用内存捕获器（不写 MongoDB/SQLite，仍可计算指标与写报告）；`--persist=true` 用真实 `doc_store`/`biz_repo`（落库留档并收集）。**依赖模块 8 `infra` 支持可注入假实现**（待确认，见 T7；如模块 8 未提供注入点，需在模块 8 评审时补充，本模块不改 `infra/*` 实现）。
 
 ### 5.6 边界与范围
 
 - 不新增页面、HTTP 接口、SSE、状态枚举、错误码；不引入 LangChain/LangGraph/LlamaIndex 或新框架。
-- 不改业务链：`query_pipeline.py`、组件（`evaluator.py` 除外）、`infra/*`、`contracts/*`、`routes_*`、`import_pipeline.py`、`rag/static/*`、`resources/prompts/*`（评测专用提示词放 `eval/` 内，不改业务模板）。
-- 不写业务库（默认）；不修改数据实体定义；P1 可延后（本期不进入执行则只保留目录、评测集字段与指标约定）。
+- 不改业务链：`query_pipeline.py`、组件（`evaluator.py` 除外）、`infra/*`、`contracts/*`、`routes_*`、`import_pipeline.py`、`rag/static/*`、`resources/prompts/*`（评测专用判分提示词与评分量表放 `eval/prompts/`（或 `eval/` 内），不改业务模板）。
+- 不写业务库（`--persist=false` 默认）；不修改数据实体定义；P1 可延后（本期不进入执行则只保留目录、评测集字段与指标约定）。
 - 评测集样例依赖 C7（资料样例）与 C3（判分模型）；生成或发布窗口。
 - 不自动校准阈值/配置；不评估模型微调（不做）。
 
@@ -326,7 +326,8 @@ class Evaluator:
 | 端 | 路径 | 说明 |
 | -- | ---- | ---- |
 | 评测集 | `eval/dataset/`（`travel_eval_v1.jsonl` 占位样例/空模板） | 评测集 JSONL（§3.1 字段），版本化只增不改；初版 100 题级（占位样例 + 字段模板，待 C7 资料样例后补齐并人工确认金标准块） |
-| 脚本 | `eval/run_eval.py` | 评测脚本：读评测集 → 调 `query_pipeline` → 收集 Trace/QaRecord/MissedQuestion → 调 `evaluator` → 写 `.md`+`.json` 报告 → 打印摘要；参数 `--dataset`、`--limit`、`--out`、`--baseline`、`--persist`、`--config`、`--mock`、`--concurrency` |
+| 脚本 | `eval/run_eval.py` | 评测脚本：读评测集 → 调 `query_pipeline`（依赖注入替换 `doc_store`/`biz_repo` 为内存捕获器或真实实现）→ 收集 Trace/QaRecord/MissedQuestion → 调 `evaluator` → 写 `.md`+`.json` 报告 → 打印摘要；参数 `--dataset`、`--limit`、`--out`、`--baseline`、`--persist`、`--config`、`--mock`、`--concurrency` |
+| 提示词 | `eval/prompts/`（或 `eval/` 内） | 评测专用判分提示词与评分量表（LLM-as-judge；不改 `resources/prompts/*`） |
 | 报告 | `eval/reports/` | 目录与报告模板说明（`eval_YYYYMMDD_HHMMSS.md`/`.json`；报告结构见 §4.3） |
 | 说明 | `eval/README.md`（可选） | 评测集字段说明、运行方法、指标口径与归因链说明 |
 | 组件 | `rag/components/evaluator.py` | `Evaluator` Protocol 实现：`evaluate(items, results) -> dict`（三层指标、`abstain_detail`、`bad_cases`、`counts`）；判分可注入（假实现可替换）；只读、不写库、不改业务链；中文 docstring/注释 |
@@ -374,11 +375,11 @@ class Evaluator:
 
 ### 7.3 脚本、报告与边界验收
 
-- [ ] `eval/run_eval.py` 支持 `--dataset`、`--limit`、`--out`、`--baseline`、`--persist`（默认 `false`）、`--config`、`--mock`、`--concurrency`；逐题调 `query_pipeline.ask(...)`（不直接调内部组件），收集 Trace/QaRecord/MissedQuestion。
+- [ ] `eval/run_eval.py` 支持 `--dataset`、`--limit`、`--out`、`--baseline`、`--persist`（默认 `false`）、`--config`、`--mock`、`--concurrency`；逐题调 `query_pipeline.ask(...)`（不直接调内部组件），通过依赖注入替换 `doc_store`/`biz_repo`（内存捕获器或真实实现）收集 `Trace`/`QaRecord`/`MissedQuestion`。
 - [ ] 单题运行/判分失败不中断全量：标记 `failed=true`、计入 `counts.failed`、报告列出失败题号；退出码语义正确（运行完成 0，脚本级错误非 0）。
 - [ ] 报告同时生成 `.md` 与 `.json`，含：运行时间、数据集版本与题数、评测模式、配置快照（`abstain.threshold`、`abstain.score_source`、`retrieval.*`、`rewrite.enabled`、`rerank.enabled`、embedding/llm 模型名与版本）、三层指标表、拒答正确率单独一行、坏例清单、结论与下一步。
 - [ ] `--baseline` 读取上一份 `.json` 输出逐指标 Δ；配置快照差异 >1 项时提醒“非单变量对比”。
-- [ ] 默认 `--persist=false`：评测不写正式 `qa_records`/`traces`（不污染生产库）；`--persist=true` 时按正常落库路径记录（T7 待确认）。
+- [ ] 默认 `--persist=false`：`run_eval.py` 通过依赖注入替换模块 8 `infra/doc_store.py`、`biz_repo.py` 为内存版捕获器/假实现来收集本次 `Trace`/`QaRecord`/`MissedQuestion`（不写 MongoDB/SQLite，不污染生产库）；`--persist=true` 时使用真实 `doc_store`/`biz_repo`（落库留档并收集）（T7 待确认；需模块 8 `infra` 支持可注入假实现）。
 - [ ] 脚本**不自动修改配置**（`abstain.threshold` 等）；阈值/`abstain.score_source` 校准由人工据报告进行并回写 Spec（T9）。
 - [ ] `rag/components/evaluator.py` 实现 `Evaluator.evaluate(items, results) -> dict`，出参含 `retrieval`、`generation`、`abstain_detail`、`bad_cases`、`counts`；只读、不写库、不调 `query_pipeline`；判分可注入假实现；中文 docstring/注释。
 - [ ] 不新增页面/HTTP 接口/状态枚举/错误码；不引入 LangChain/LangGraph/LlamaIndex；不改 `query_pipeline`、业务组件、`infra/*`、`contracts/*`、`routes_*`、`import_pipeline.py`、`rag/static/*`、`resources/prompts/*`。
