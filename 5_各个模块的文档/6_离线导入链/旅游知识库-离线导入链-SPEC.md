@@ -63,13 +63,14 @@
 | T2 | PDF 是否启用解析（总纲 C6；PRD #7/#16） | 默认关闭：`material.allow_pdf=false`；启用后 Parser 用 `PyMuPDF`/`pdfplumber` 抽取文本层并记录 `page`；不做图片类资料解析 | 总纲 C6/D15；PRD 9.2 #7/#16 |
 | T3 | Milvus 是否支持稀疏向量 / BM25 全文检索（总纲 C4） | 默认：关键词路使用 Milvus 稀疏向量（BGE-M3 sparse 字段）；Milvus 版本支持 BM25 时再启用全文路（本模块只负责写入向量与过滤字段，不涉及查询路） | 总纲 C4；拆分清单模块 6 |
 | T4 | 嵌入运行方式：BGE-M3 本地 CPU 或云端 API（总纲 C1、D16） | 默认 `embedding.provider=local`（BGE-M3 本地 CPU 运行），不可用时经 `embedding_gateway` 改接 API；模型名与版本写入 `VectorRecord.model_name`/`model_version`，禁止混用 | 总纲 C1/D16；PRD #19 |
-| T5 | Worker 轮询间隔 / 并发 / 取任务顺序 | 默认 `worker.poll_interval_sec=2`（秒，可配置）；单 Worker 进程串行取任务（`worker.concurrency=1`，可配置）；取任务按 `created_at` 升序（先入先出，`ORDER BY created_at ASC LIMIT 1`）；多 Worker 时需保证同一任务只被一个 Worker 取到（默认单 Worker 进程，待确认） | 总纲 3.5、D13；未拍板，默认值 |
-| T6 | 失败重试策略（数据实体 Q13） | 默认：任务 `status=失败` 后不自动原地重试；由调用方/管理员重新点击（模块 2 发布重试、模块 1 重新上传）**新建同类型任务**重试；模型网关调用内部重试 2 次指数退避（总纲 8.2）；`ImportJob.retry_count` 记录累计新建重试次数（默认从 0 起） | 数据实体 Q13；总纲 5.2.5、8.2 |
+| T5 | Worker 轮询间隔 / 并发 / 取任务顺序 / 孤儿任务处理 | 默认 `worker.poll_interval_sec=2`（秒，可配置）；单 Worker 进程串行取任务（`worker.concurrency=1`，可配置）；取任务按 `created_at` 升序（先入先出，`ORDER BY created_at ASC LIMIT 1`）；多 Worker 时需保证同一任务只被一个 Worker 取到（默认单 Worker 进程，待确认）；**孤儿任务：Worker 启动时把 `status=执行中` 且 `started_at` 超过阈值（默认 `worker.orphan_timeout_sec=300`，待确认）的任务置 `失败`（`error` 记录“任务执行超时/Worker 重启中断”，`finished_at`、`elapsed_ms` 补齐）** | 总纲 3.5、D13；未拍板，默认值 |
+| T6 | 失败重试策略（数据实体 Q13） | 默认：任务 `status=失败` 后不自动原地重试；由调用方/管理员重新点击（模块 2 发布重试、模块 1 重新上传）**新建同类型任务**重试；模型网关调用内部重试 2 次指数退避（总纲 8.2）；新建任务 `retry_count=0`；历史累计口径（是否按同 unit/material + job_type 失败次数累计）待确认，不写死 | 数据实体 Q13；总纲 5.2.5、8.2 |
 | T7 | `index` 任务分流规则（发布 vs 下架清理） | 默认按 `KnowledgeUnit.publish_status` 分流（与 `job_type=index` + `unit_id` 非空一致，不新增 `job_type`）：`待发布` → 发布索引（嵌入 + 写 Milvus + 成功后置 `已发布`）；`已下架` → 下架清理（按已有 `chunk_id` 删向量 + 清缓存）；`已发布` → 幂等跳过并置任务 `成功`；知识单元不存在 → 任务 `失败` 记录 `error` | 模块 2 T3/T4；总纲 5.2.2/5.2.3；待确认 |
 | T8 | 同版本解析失败重跑 / 重复解析时已生成部分 `KnowledgeUnit` 的处理与幂等 | 默认：不物理删除（总纲 D10）；同 `material_id + source_material_version` 先清理（逻辑删除或按 `is_deleted` 标记，待模块 8 仓储口径）再写入，或按 `unit_id` 幂等 upsert（同 `unit_id` 覆盖）；`chunk_id` 含文档版本保证不产生重复块；具体幂等策略（逻辑删重建 vs upsert）待确认 | 总纲 5.2.5、D10；数据实体 Q13；待确认 |
 | T9 | `unit_id` / `chunk_id` 生成算法 | 默认 `unit_id` 系统生成（如 `unit_0001` 递增或 `unit_` + 短哈希）；`chunk_id` = 内容哈希 + 文档版本 + 单元标识（总纲 6.4；哈希算法默认 SHA-256 前若干位，如 `chk_` + 内容哈希前 8 位 + `_` + 版本 + `_` + 单元标识，具体格式待确认）；待发布时 `chunk_id` 为空 | 总纲 6.4、数据实体 5.4/6.3；待确认 |
 | T10 | 跨进程缓存失效口径（API 进程独立内存缓存） | 默认：Worker 调 `infra/cache.py` 清理本进程缓存；API 进程缓存以缓存键中的“资料版本快照”失效（发布/下架/重传后版本摘要变化即不命中）；跨进程主动失效方式由模块 7/8 定（总纲 8.1） | 总纲 8.1；模块 7/8 |
 | T11 | parse 失败文案（`parse_error` / `ImportJob.error`） | 默认可读中文原因，如“文件编码无法识别”、“文件为空或超出大小上限”、“文件格式不支持（仅支持 .md；PDF 可选）”、“原文件读取失败”、“解析超时”；具体文案清单随模块 1/8 统一 | 数据实体 5.2/5.5；模块 1 异常处理 |
+| T12 | 重传后旧版本原“待发布”知识单元的处理；原文与清洗文本分开保存的落点 | **旧版本原“待发布”单元：默认保留原样、不物理删除**（不自动下架；旧版本只有“已发布”单元自动下架，发布限制归模块 2 规则，待确认）。**原文与清洗文本落点默认：原文件在 MinIO（对象键 `materials/{category_code}/{material_id}/{version}/{filename}`）、清洗文本写 `Section.text`；未清洗原文路径/存储位置由模块 8 定**（总纲 7.5：清洗规则改错可重跑） | 总纲 7.5、5.2.4；模块 1/2 重传规则；待确认 |
 
 ---
 
@@ -133,7 +134,7 @@
 | 对象 | 字段 | 取值（只允许） | 本模块写入 |
 | ---- | ---- | -------------- | ---------- |
 | TravelMaterial | `parse_status` | 待解析 / 解析中 / 解析完成 / 解析失败 | `解析中` / `解析完成` / `解析失败` |
-| KnowledgeUnit | `publish_status` | 待发布 / 已发布 / 已下架 | `已发布`（Milvus 写入成功后）/ `已下架`（清理任务、重传旧版本） |
+| KnowledgeUnit | `publish_status` | 待发布 / 已发布 / 已下架 | `待发布`（parse 生成）/ `已发布`（Milvus 写入成功后）/ `已下架`（清理任务、重传旧版本） |
 | ImportJob | `status` | 待执行 / 执行中 / 成功 / 失败 | 全部（投递 `待执行`；Worker 推进） |
 | ImportJob | `job_type` | parse / index | parse / index |
 
@@ -159,7 +160,7 @@
 
 - **约束**：
   - 三个入口**只写 `ImportJob`**（`status="待执行"`），**不执行任务、不修改 `TravelMaterial`/`KnowledgeUnit` 状态、不写 Section/知识单元、不调用模型/Milvus**。
-  - 投递失败（SQLite 写入异常）向上抛出，由 API 映射错误码 `5003`（模块 1/2 约定）。
+  - 投递失败（SQLite 写入异常）向上抛出，由 API 映射错误码 `5003`（模块 2 已约定 `5003`；模块 1 投递失败默认同样映射 `5003`，需模块 1 评审时回写）。
   - 名称与模块 1（`submit_parse_job(material_id, version)`）和模块 2（`submit_index_job(unit_id)`、`submit_cleanup_job(unit_id)`）Spec 一致。
   - 是否允许同单元重复投递：允许（幂等由 Worker 侧按 T7/T8 保证）；模块 2 已在 API 层对“存在待执行/执行中 index 任务”返回 3004 防重（属模块 2 规则）。
   - 入口函数放在 `rag/orchestration/import_pipeline.py`（本模块 owner）；`routes_material.py`/`routes_unit.py` 只调用不改本模块实现。
@@ -179,7 +180,7 @@
 - **成功**：`status="成功"`、`progress=100`、`error=null`、`finished_at=now`、`elapsed_ms=finished_at - started_at`（毫秒）、`updated_at=now`。
 - **失败**：`status="失败"`、`error=可读中文原因`（如“文件编码无法识别”“Milvus 写入超时”）、`finished_at=now`、`elapsed_ms`、`updated_at=now`；进度保留失败前值。
 - **进度**：执行过程中按步骤更新 `progress`（0~100 整数，如解析 20/50/80/100、索引 10/60/100）；不新增状态。
-- **重试**：失败后不自动原地改回 `待执行`（默认口径，T6）；由调用方重新投递新建一条同类型任务（`retry_count` 由投递方/本模块按“同 unit/material+job_type 历史失败次数”累加，默认 0，待确认）。
+- **重试**：失败后不自动原地改回 `待执行`（默认口径，T6）；由调用方重新投递新建一条同类型任务；**新建任务 `retry_count=0`**（与投递入口、T6 口径一致）；是否按“同 unit/material + job_type 历史失败次数”累计的历史口径待确认（不写死）。
 - **并发/幂等**：同单元重复投递的 `index` 任务、同版本重复 `parse` 任务，Worker 侧幂等（T7/T8）；任务执行失败不阻断其他任务。
 
 ### 4.4 配置项（只引用，归模块 8 `infra/config.py`；名称待模块 8 统一登记）
@@ -221,7 +222,7 @@
 1. **读资料**：按 `material_id` + `material_version` 读 `TravelMaterial`（不存在或版本不匹配 → 任务失败，`error="资料不存在或版本不匹配"`）；更新当前版本 `parse_status="解析中"`、`parse_progress=0~`（`parse_error=null`）、`updated_at`。
 2. **读原文件**：经模块 8 `infra/object_store.py` 按对象键 `materials/{category_code}/{material_id}/{version}/{filename}` 读取原文件（失败 → `parse_error="原文件读取失败"`）；校验编码（UTF-8，可解码、非空；失败 → `parse_error="文件编码无法识别"`）。
 3. **Parser**（`components/parser.py`）：解析 Markdown（PDF 可选，默认关闭 T2）：按 H1～H3 标题层级、段落、表格切 `Section`；保留 `title_path`（面包屑）、起止行号（PDF 记录 `page`）；保留表格结构、剔除页眉页脚类噪声。输出 `list[Section]`。进度如 20。
-4. **Cleaner**（`components/cleaner.py`）：去噪、全半角与空白统一、段落去重、保留标题层级；**原文与清洗文本各存一份**（清洗文本写 Section.text，原文保留在 MinIO 或解析中间产物，供重跑/比对；具体存储见模块 8 约定）。输出 `list[Section]`。进度如 50。
+4. **Cleaner**（`components/cleaner.py`）：去噪、全半角与空白统一、段落去重、保留标题层级；**原文与清洗文本各存一份**（落点按 T12 默认：原文件在 MinIO、清洗文本写 `Section.text`；未清洗原文路径/存储位置由模块 8 定，供重跑/比对）。输出 `list[Section]`。进度如 50。
 5. **Chunker**（`components/chunker.py`）：结构感知分块（按标题/段落优先级逐层切）；默认 300~600 token、重叠 10%~15%（可配置 T1）；每块注入 `breadcrumb`；生成 `unit_id`（T9）；**`chunk_id` 保持为空**（待发布为空，发布时才生成）；生成 `KnowledgeUnit` 草稿（`title`、`content`、`category_code`、`source_material_id`、`source_section_id`、`source_locator`、`source_material_version`、`publish_status="待发布"`、`breadcrumb`、`metadata`）。输出 `list[Chunk]`/知识单元草稿。进度如 80。
 6. **写库**：写 `Section`（要点 3.2）与 `KnowledgeUnit`（要点 3.3，全部 `待发布`、`chunk_id=null`）；`created_by/updated_by="system"`。同版本重复解析按 T8 口径幂等处理（默认不物理删除）。
 7. **成功**：`TravelMaterial.parse_status="解析完成"`、`parse_progress=100`、`parse_error=null`、`parsed_at=now`、`updated_at=now`；`ImportJob` 成功（进度、耗时）。
@@ -286,7 +287,7 @@
 | ---- | ---- |
 | 任务执行异常（解析/嵌入/写 Milvus/删向量/写库） | 捕获 → 任务置 `失败`、`error=可读中文原因`、`finished_at`、`elapsed_ms`；按业务状态规则回滚/保持（如发布失败保持 `待发布`、解析失败置 `解析失败`）；记录 WARN/ERROR 日志；不阻断其他任务 |
 | 模型网关超时/失败 | `embedding_gateway`/网关内部重试 2 次指数退避（总纲 8.2）；仍失败 → 任务失败，`error` 说明；可重投任务重试 |
-| Worker 进程重启 | 重启后继续轮询 `待执行` 任务；`执行中` 的孤儿任务处理默认：启动时可将超时未完成的 `执行中` 任务重置/置失败（默认按 `started_at` 超过阈值视为失败，阈值待确认，T5） |
+| Worker 进程重启 | 重启后继续轮询 `待执行` 任务；**孤儿任务按 T5 默认口径**：启动时把 `status=执行中` 且 `started_at` 超过阈值（默认 `worker.orphan_timeout_sec=300`，待确认）的任务置 `失败` 并记录 `error` |
 | 同单元重复投递 index 任务 | 幂等：已发布 → 跳过置成功（T7）；待发布重复发布 → 若前一次已成功置已发布，后一次因 `publish_status=已发布` 跳过；若仍待发布则重新执行索引（模块 2 已用 3004 防重） |
 | 同版本重复 parse | 幂等（T8）：不产生重复块；`chunk_id` 含版本；已生成部分按 T8 默认口径不物理删除 |
 | 任务 `unit_id` 对应单元不存在 | 任务失败，`error="知识单元不存在"` |
@@ -404,4 +405,4 @@
 
 - [ ] T1 切分粒度与分块参数（PRD #8、D5）确认后回写本 Spec 与配置默认值。
 - [ ] T2 PDF 解析开关（C6）、T3 Milvus 稀疏/BM25（C4）、T4 嵌入运行方式（C1/D16）确认后回写配置与模块 8 Spec。
-- [ ] T5 Worker 轮询间隔/并发/取任务顺序/孤儿任务处理、T6 失败重试策略（Q13）、T7 index 分流规则、T8 同版本重复解析幂等、T9 `unit_id`/`chunk_id` 生成算法、T10 跨进程缓存失效口径、T11 parse 失败文案：确认后回写本 Spec 与数据实体设计（Q13 等）。
+- [ ] T5 Worker 轮询间隔/并发/取任务顺序/孤儿任务处理、T6 失败重试策略（Q13）、T7 index 分流规则、T8 同版本重复解析幂等、T9 `unit_id`/`chunk_id` 生成算法、T10 跨进程缓存失效口径、T11 parse 失败文案、T12 重传后旧版本待发布单元处理与原文/清洗文本落点：确认后回写本 Spec 与数据实体设计（Q13 等）。
