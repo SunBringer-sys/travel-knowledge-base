@@ -19,8 +19,9 @@
 SDK 约束：pymilvus 类型只在文件内部出现，不向上层暴露。
 单测：可注入假 collection 对象（需实现 upsert / delete / search / schema 访问）。
 """
+import json
 import threading
-from typing import Any, Optional
+from typing import Any, Iterable, Optional
 
 from rag.infra.errors import (
     CODE_DEPENDENCY_UNAVAILABLE,
@@ -50,6 +51,17 @@ SEARCH_OUTPUT_FIELDS = list(ROW_FIELDS) + ["score"]
 
 # 默认过滤表达式（查询链下推：仅已发布、默认租户、公开标签）
 DEFAULT_FILTER_EXPR = 'published == true && tenant == "default" && ARRAY_CONTAINS(acl, "public")'
+
+
+def _ids_expr(ids: Iterable[Any]) -> str:
+    """把主键列表拼成 Milvus 过滤表达式字符串：`chunk_id in ["id1", "id2"]`。
+
+    说明：pymilvus 3.x 的 Collection.delete(expr) 只接受过滤表达式字符串
+    （传列表会报 ParamError: Illegal str variables）。每个 id 用 json.dumps 转义，
+    避免 id 含双引号时破坏表达式（防注入）。
+    """
+    items = [json.dumps(str(x)) for x in (ids or [])]
+    return "chunk_id in [%s]" % ", ".join(items)
 
 
 def build_filter_expr(category_code: Optional[str] = None, extra: Optional[list[str]] = None) -> str:
@@ -237,7 +249,8 @@ class MilvusVectorStore:
             payload.append(item)
         try:
             try:
-                coll.delete(ids)
+                # pymilvus 3.x ORM 的 Collection.delete(expr) 只接受过滤表达式字符串（不是主键列表）
+                coll.delete(_ids_expr(ids))
             except Exception:
                 # 删除不存在的主键在部分版本会报错，忽略后继续插入
                 pass
@@ -265,7 +278,8 @@ class MilvusVectorStore:
         coll = self._get_collection()
         try:
             try:
-                coll.delete([str(chunk_id)])
+                # pymilvus 3.x ORM 的 Collection.delete(expr) 只接受过滤表达式字符串（不是主键列表）
+                coll.delete(_ids_expr([str(chunk_id)]))
                 try:
                     coll.flush()
                 except Exception:

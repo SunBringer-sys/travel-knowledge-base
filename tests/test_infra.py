@@ -683,8 +683,9 @@ class FakeMilvusCollection:
     def upsert(self, payload):
         self.upsert_calls.append(payload)
 
-    def delete(self, ids):
-        self.delete_calls.append(list(ids))
+    def delete(self, expr):
+        # pymilvus 3.x 的 delete 参数是过滤表达式字符串（记录原样，供断言）
+        self.delete_calls.append(expr)
 
     def flush(self):
         self.flushed += 1
@@ -719,8 +720,9 @@ def test_vector_store_schema_filter_and_upsert_delete():
                               collection_obj=fake_coll)
     assert store.collection_name == "travel_kb_chunks" and store.dense_dim == 1024
     # upsert：先删后插（幂等覆盖）；pymilvus ORM 要求列式（12 个等长列表，每列一个字段）
+    # delete 参数为过滤表达式字符串（pymilvus 3.x：Collection.delete(expr)）
     store.upsert([_sample_row()])
-    assert fake_coll.delete_calls == [["chk_1"]]
+    assert fake_coll.delete_calls == ['chunk_id in ["chk_1"]']
     payload = fake_coll.upsert_calls[0]
     # 列式：12 列（ROW_FIELDS 10 列 + dense + sparse），每列长度 == 行数（单行时为 1）
     assert isinstance(payload, list) and len(payload) == len(ROW_FIELDS) + 2 == 12
@@ -730,7 +732,8 @@ def test_vector_store_schema_filter_and_upsert_delete():
     assert payload[10] == [[0.1, 0.2, 0.3]] and payload[11] == [{"浦东": 0.5}]
     store.upsert([])  # 空列表不调用
     assert len(fake_coll.upsert_calls) == 1
-    # 多行用例：两行数据 upsert → 每列长度 == 2，chunk_id/dense/sparse 列按行对应
+    # 多行用例：两行数据 upsert → 每列长度 == 2，chunk_id/dense/sparse 列按行对应；
+    # delete 表达式包含两个主键
     row2 = dict(_sample_row(), chunk_id="chk_2", dense=[0.4, 0.5, 0.6], sparse={"外滩": 0.7})
     store.upsert([_sample_row(), row2])
     multi = fake_coll.upsert_calls[-1]
@@ -738,11 +741,19 @@ def test_vector_store_schema_filter_and_upsert_delete():
     assert multi[0] == ["chk_1", "chk_2"]
     assert multi[10] == [[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]]
     assert multi[11] == [{"浦东": 0.5}, {"外滩": 0.7}]
-    # 删除
+    multi_delete_expr = fake_coll.delete_calls[-1]
+    assert isinstance(multi_delete_expr, str)
+    assert "chunk_id in [" in multi_delete_expr and "chk_1" in multi_delete_expr and "chk_2" in multi_delete_expr
+    # 删除：delete_by_chunk_id 同样传过滤表达式字符串（含 chunk_id）
     store.delete_by_chunk_id("chk_1")
-    assert fake_coll.delete_calls[-1] == ["chk_1"]
+    assert fake_coll.delete_calls[-1] == 'chunk_id in ["chk_1"]'
     store.delete_by_chunk_id("")
-    assert fake_coll.delete_calls[-1] == ["chk_1"]
+    assert fake_coll.delete_calls[-1] == 'chunk_id in ["chk_1"]'
+    # _ids_expr：含双引号的主键用 json.dumps 转义，不破坏表达式（防注入）
+    from rag.infra.vector_store import _ids_expr
+
+    assert _ids_expr(['a"b', "c"]) == 'chunk_id in ["a\\"b", "c"]'
+    assert _ids_expr([]) == "chunk_id in []"
     # 写入失败 → 5005（依赖不可用；不用 5004 模型/生成失败）
     class BrokenUpsertCollection(FakeMilvusCollection):
         def upsert(self, payload):
