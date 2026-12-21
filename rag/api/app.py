@@ -256,15 +256,18 @@ def create_app(
         if not os.path.isabs(db_path):
             db_path = os.path.join(PROJECT_ROOT, db_path)
         try:
+            # 业务库仓储：优先使用注入实例，否则按 sqlite.path 新建（相对路径相对项目根目录）
+            from rag.infra.biz_repo import BizRepo, set_biz_repo
+
             if repo is not None:
                 app_repo = repo
             else:
-                from rag.infra.biz_repo import BizRepo
-
                 app_repo = BizRepo(db_path)
             app_repo.init_schema()
             added = app_repo.seed_categories()
             app_obj.state.repo = app_repo
+            # 注入模块级单例，保证各路由/编排经 get_biz_repo() 拿到同一仓储实例
+            set_biz_repo(app_repo)
             logger.info("SQLite 初始化完成：schema 就绪，分类预置新增 %s 条" % added)
         except Exception as exc:
             logger.error("SQLite 初始化失败：%s" % type(exc).__name__)
@@ -290,16 +293,27 @@ def create_app(
     return app
 
 
-# 模块级默认应用实例（uvicorn 以 "rag.api.app:app" 启动时使用）
-app: Optional[FastAPI] = None
+# 模块级默认应用实例（懒创建；uvicorn 以 "rag.api.app:app" 启动时经 __getattr__ 获取）
+_default_app: Optional[FastAPI] = None
 
 
 def get_app() -> FastAPI:
-    """获取默认应用实例（未创建时按当前配置创建一次）。"""
-    global app
-    if app is None:
-        app = create_app()
-    return app
+    """获取默认应用实例（未创建时按当前配置创建一次；import 本模块时不创建）。"""
+    global _default_app
+    if _default_app is None:
+        _default_app = create_app()
+    return _default_app
+
+
+def __getattr__(name: str) -> Any:
+    """PEP 562 模块级动态属性：访问 `rag.api.app.app` 时返回懒创建的默认应用。
+
+    保证 `from rag.api.app import app` 与 `uvicorn rag.api.app:app` 可用，
+    且 import 本模块时无创建应用/加载配置的副作用。
+    """
+    if name == "app":
+        return get_app()
+    raise AttributeError("module %r has no attribute %r" % (__name__, name))
 
 
 __all__ = [
@@ -314,4 +328,5 @@ __all__ = [
     "register_exception_handlers",
     "create_app",
     "get_app",
+    "app",
 ]

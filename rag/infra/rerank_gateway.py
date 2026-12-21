@@ -3,11 +3,12 @@
 
 职责（模块 8 SPEC §5.6 / 总纲 3.7）：
   - bge-reranker-base 交叉编码器重排（P1，`rerank.enabled` 默认 false）；
-  - 接口：rerank(query, texts, top_n) -> list[float|dict]（按相关性降序分数/带索引结果）；
+  - 接口：rerank(query, texts, top_n) -> list[float]（返回与 texts 等长、一一对应的分数列表，
+    不截断、不重排；top_n 截断与排序由模块 7 Reranker 处理）；
   - 超时 `rerank.timeout`（默认 10s）；
   - **rerank 属 P1，默认失败不重试直接降级**（由调用方模块 7 捕获异常后使用融合序）；
     如需按总纲 8.2 同口径 2 次指数退避再降级，由编排层在 `rerank` 步骤处理；
-  - 成功后返回每个候选的相关性分数列表（与 texts 顺序对应），仅保留 top_n。
+  - 成功后返回每个候选的相关性分数（与 texts 顺序一一对应、等长）。
 
 SDK 约束：FlagEmbedding / torch / httpx 类型只在文件内部出现（延迟 import）。
 单测用注入的 score_fn / 假客户端避免加载重依赖。
@@ -23,7 +24,7 @@ DEFAULT_TIMEOUT = 10
 
 
 class RerankGateway:
-    """重排网关：对 (query, texts) 打分并按 top_n 截断返回。"""
+    """重排网关：对 (query, texts) 逐条打分，返回与 texts 一一对应的分数列表。"""
 
     def __init__(
         self,
@@ -75,8 +76,10 @@ class RerankGateway:
         return self._model
 
     def rerank(self, query: str, texts: list[str], top_n: int = 5) -> list[float]:
-        """对候选文本打分并按 top_n 截断，返回与入参 texts 顺序对应的相关性分数列表。
+        """对候选文本逐条打分，返回与入参 texts 等长、一一对应的相关性分数列表。
 
+        说明：本方法不截断、不重排，分数顺序即 texts 顺序；top_n 参数仅为接口兼容保留，
+        实际截断/取前 N 由模块 7 Reranker 依据分数完成。
         失败（未启用/依赖不可用/异常）一律抛 GatewayError(5005)，由模块 7 捕获后
         降级为融合序（默认不重试，P1；T2 待确认）。
         """
@@ -99,13 +102,10 @@ class RerankGateway:
                     scores = [float(raw)]
                 else:
                     scores = [float(s) for s in raw]
+            # 分数必须与候选一一对应：等长校验，不等长视为重排服务返回异常
             if len(scores) != len(candidates):
                 raise ValueError("重排返回分数数量与候选数量不一致")
-            # 只保留 top_n：按分数降序取对应索引的前 top_n 个，再按原顺序返回其分数
-            # （调用方按分数自行排序；这里返回的列表长度 = min(top_n, 候选数)）
-            order = sorted(range(len(scores)), key=lambda i: scores[i], reverse=True)[: max(0, int(top_n or 0)) or len(scores)]
-            order_sorted = sorted(order)
-            return [scores[i] for i in order_sorted]
+            return scores
         except GatewayError:
             raise
         except Exception as exc:

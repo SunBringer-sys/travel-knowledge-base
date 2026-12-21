@@ -24,7 +24,6 @@ from typing import Any, Optional
 
 from rag.infra.errors import (
     CODE_DEPENDENCY_UNAVAILABLE,
-    CODE_MODEL_GENERATE_FAILED,
     BizError,
 )
 
@@ -249,7 +248,8 @@ class MilvusVectorStore:
         except BizError:
             raise
         except Exception as exc:
-            raise BizError(CODE_MODEL_GENERATE_FAILED, "Milvus 写入失败：%s" % exc) from exc
+            # 向量库属依赖服务：写入失败统一按 5005（依赖不可用）抛出，不归入模型/生成失败
+            raise BizError(CODE_DEPENDENCY_UNAVAILABLE, "Milvus 写入失败：%s" % exc) from exc
 
     def delete_by_chunk_id(self, chunk_id: str) -> None:
         """按 chunk_id 删除向量行（不存在视为成功，幂等）。"""

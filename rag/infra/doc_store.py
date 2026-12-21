@@ -137,7 +137,11 @@ _doc_store_lock = threading.Lock()
 
 
 def get_doc_store() -> Any:
-    """获取模块级文档库实例（未初始化时按当前配置懒加载并建索引）。"""
+    """获取模块级文档库实例（未初始化时按当前配置懒加载）。
+
+    说明：本函数只创建实例，不自动建索引；索引需由调用方显式调用
+    `ensure_indexes()`（幂等）创建。
+    """
     global _doc_store
     if _doc_store is None:
         with _doc_store_lock:

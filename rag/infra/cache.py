@@ -69,7 +69,12 @@ def build_chunk_embed_key(chunk_id: str, model_version: str) -> str:
 
 
 class LRUCache:
-    """线程安全的进程内 LRU 缓存（带容量上限，按可选的标签/前缀失效）。
+    """线程安全的进程内 LRU 缓存（带容量上限，按 tag 包含匹配失效）。
+
+    三类缓存分别管理：`init_cache(capacity)` 会为查询结果缓存（CACHE_QUERY_RESULT）、
+    查询嵌入缓存（CACHE_QUERY_EMBED）、块嵌入缓存（CACHE_CHUNK_EMBED）各建一个独立
+    LRUCache 实例，各实例容量均为 `cache.capacity`（默认 512，配置项，互不挤占）；
+    调用方通过 `get_cache(kind)` 取对应实例。
 
     缓存不可用或内部异常时一律降级为“未命中”（get 返回 None，set 静默忽略），
     保证调用方可以无脑降级直查。
@@ -118,22 +123,20 @@ class LRUCache:
         with self._lock:
             self._data.pop(key, None)
 
-    def invalidate(self, tag: str, kind: Optional[str] = None) -> int:
-        """按标签/前缀失效：删除键中（或指定类型中）包含 tag 的条目，返回删除条数。
+    def invalidate(self, tag: str) -> int:
+        """按标签/前缀失效：删除键中包含 tag 的条目，返回删除条数。
 
         参数：
             tag: 失效标签（如 chunk_id、unit_id、model_version、资料版本快照）
-            kind: 可选缓存类型标签（query_result/query_embed/chunk_embed）；
-                  为 None 时在当前实例全部条目中匹配
-        说明：本实现只维护单一字典，kind 仅作为键前缀约定：
-              键以 `kind:` 开头时按其匹配。
+        说明：一个 LRUCache 实例只对应一类缓存（查询结果/查询嵌入/块嵌入三类缓存
+              由 init_cache 分别创建独立实例，通过 get_cache(kind) 获取），
+              因此本方法只在本实例内匹配，不需要 kind 参数；
+              跨三类统一失效请用模块级 invalidate_all_tags(tag)。
         """
         removed = 0
         try:
             with self._lock:
                 for key in list(self._data.keys()):
-                    if kind is not None and not str(key).startswith(kind + ":"):
-                        continue
                     if tag and str(tag) in str(key):
                         self._data.pop(key, None)
                         removed += 1

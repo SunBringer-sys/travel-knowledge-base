@@ -32,6 +32,9 @@ from rag.infra.errors import (
 # 东八区时区（时间统一 ISO 8601 +08:00）
 CST = timezone(timedelta(hours=8))
 
+# 项目根目录（rag/infra/biz_repo.py → 上两级，与 rag/api/app.py 的 PROJECT_ROOT 口径一致）
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 # 五类分类预置数据（模块 3 T1/T2 默认；顺序即 sort_order）
 SEED_CATEGORIES = [
     ("cat_transport", "transport", "交通", "交通方式、线路与换乘说明", 1),
@@ -805,15 +808,26 @@ _repo: Optional[BizRepo] = None
 _repo_lock = threading.Lock()
 
 
+def resolve_db_path(path: Optional[str]) -> str:
+    """解析 SQLite 路径：相对路径按项目根目录解析（不依赖当前工作目录）。"""
+    raw = str(path or "data/app.db")
+    if not os.path.isabs(raw):
+        raw = os.path.join(PROJECT_ROOT, raw)
+    return raw
+
+
 def get_biz_repo() -> BizRepo:
-    """获取模块级业务库仓储实例（未初始化时按当前配置 sqlite.path 懒加载并建表预置）。"""
+    """获取模块级业务库仓储实例（未初始化时按当前配置 sqlite.path 懒加载并建表预置）。
+
+    sqlite.path 为相对路径时按项目根目录解析（与 rag/api/app.py 的 PROJECT_ROOT 口径一致）。
+    """
     global _repo
     if _repo is None:
         with _repo_lock:
             if _repo is None:
                 from rag.infra.config import get_settings
 
-                path = str(get_settings().get("sqlite.path") or "data/app.db")
+                path = resolve_db_path(get_settings().get("sqlite.path"))
                 repo = BizRepo(path)
                 repo.init_schema()
                 repo.seed_categories()
@@ -837,9 +851,11 @@ def reset_biz_repo_for_tests() -> None:
 
 __all__ = [
     "CST",
+    "PROJECT_ROOT",
     "SEED_CATEGORIES",
     "SCHEMA_STATEMENTS",
     "now_iso",
+    "resolve_db_path",
     "BizRepo",
     "get_biz_repo",
     "set_biz_repo",

@@ -107,8 +107,11 @@ class Retriever(Protocol):
 class Fuser(Protocol):
     """Fuser 融合器：RRF（k=60）按名次融合多路召回结果。"""
 
-    def fuse(self, lanes: list[list[ScoredChunk]]) -> list[ScoredChunk]:
-        """融合各路线结果 → ScoredChunk(source=fused) 列表（按融合分降序）。"""
+    def fuse(self, lanes: dict[str, list[ScoredChunk]]) -> list[ScoredChunk]:
+        """融合各路召回结果（总纲 9.5 rrf(lanes)）→ ScoredChunk(source=fused) 列表（按融合分降序）。
+
+        lanes 为 {路线名: ScoredChunk 列表}，如 {"dense": [...], "sparse": [...]}。
+        """
         ...
 
 

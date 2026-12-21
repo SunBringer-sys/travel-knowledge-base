@@ -70,7 +70,8 @@ class LLMGateway:
             try:
                 from openai import OpenAI  # 外部 SDK 类型只在 infra 内部出现
             except Exception as exc:  # pragma: no cover
-                raise GatewayError(CODE_MODEL_GENERATE_FAILED, "大模型客户端依赖不可用：%s" % exc) from exc
+                # 只记录异常类型名，不拼接异常文本，避免泄露密钥/请求细节
+                raise GatewayError(CODE_MODEL_GENERATE_FAILED, "大模型客户端依赖不可用：%s" % type(exc).__name__) from exc
             self._client = OpenAI(api_key=self.api_key, base_url=self.api_base or None, timeout=self.timeout)
         return self._client
 
@@ -112,22 +113,39 @@ class LLMGateway:
         兼容两种流式形态：
           1. OpenAI SDK：create(..., stream=True) 返回可迭代的 chunk（chunk.choices[0].delta.content）；
           2. 注入的假客户端：返回可迭代的字符串或 {"delta": "..."} 字典。
+        重试约束：已经通过 on_delta 发出过增量后不再重试（避免重复输出），
+        流中途异常直接抛 GatewayError(5004)。
         """
         client = self._get_client()
+        # 是否已通过 on_delta 向外发出过增量（发出过则禁止重试，防止用户看到重复内容）
+        emitted = {"any": False}
 
         def _call() -> str:
-            stream = client.chat.completions.create(
-                model=self.model, messages=messages, timeout=self.timeout, stream=True
-            )
-            parts: list[str] = []
-            for chunk in _iter_stream(stream):
-                piece = _extract_delta(chunk)
-                if not piece:
-                    continue
-                parts.append(piece)
-                if on_delta is not None:
-                    on_delta(piece)
-            return "".join(parts)
+            try:
+                stream = client.chat.completions.create(
+                    model=self.model, messages=messages, timeout=self.timeout, stream=True
+                )
+                parts: list[str] = []
+                for chunk in _iter_stream(stream):
+                    piece = _extract_delta(chunk)
+                    if not piece:
+                        continue
+                    parts.append(piece)
+                    if on_delta is not None:
+                        on_delta(piece)
+                        # 增量已发出：后续再异常也不能重试
+                        emitted["any"] = True
+                return "".join(parts)
+            except GatewayError:
+                raise
+            except Exception as exc:
+                if emitted["any"]:
+                    # 已发出过增量：不重试，直接转为 GatewayError(5004) 抛出（_with_retry 对 GatewayError 不重试）
+                    raise GatewayError(
+                        CODE_MODEL_GENERATE_FAILED, "大模型流式调用中断：%s" % _safe_err(exc)
+                    ) from exc
+                # 尚未发出任何增量：交给 _with_retry 走指数退避重试
+                raise
 
         return self._with_retry(_call)
 
@@ -187,14 +205,10 @@ def _extract_delta(chunk: Any) -> str:
 
 
 def _safe_err(exc: Optional[BaseException]) -> str:
-    """把异常转为可读中文摘要（只取类型与简短消息，避免泄露密钥/完整请求体）。"""
+    """把异常转为可读中文摘要：只保留异常类型名，不拼接异常文本（避免泄露密钥/请求体）。"""
     if exc is None:
         return "未知错误"
-    name = type(exc).__name__
-    text = str(exc).replace("\n", " ")
-    if len(text) > 120:
-        text = text[:120] + "…"
-    return "%s: %s" % (name, text) if text else name
+    return type(exc).__name__
 
 
 # ---------------------------------------------------------------------------

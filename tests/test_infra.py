@@ -563,6 +563,15 @@ def test_object_store_keys_traversal_and_put_get():
     with pytest.raises(BizError) as excinfo:
         broken.put(key, b"x")
     assert excinfo.value.code == 5001
+    # exists 仅 NoSuchKey/NotFound 返回 False；其它依赖异常抛 5005
+    class BrokenStatMinio(FakeMinio):
+        def stat_object(self, bucket, key):
+            raise RuntimeError("connection refused")
+
+    broken_stat = MinioObjectStore(endpoint="x", bucket="travel-kb", client=BrokenStatMinio())
+    with pytest.raises(BizError) as excinfo2:
+        broken_stat.exists("materials/transport/mat_0001/v1/a.md")
+    assert excinfo2.value.code == 5005
 
 
 # ======================================================================
@@ -724,6 +733,15 @@ def test_vector_store_schema_filter_and_upsert_delete():
     assert fake_coll.delete_calls[-1] == ["chk_1"]
     store.delete_by_chunk_id("")
     assert fake_coll.delete_calls[-1] == ["chk_1"]
+    # 写入失败 → 5005（依赖不可用；不用 5004 模型/生成失败）
+    class BrokenUpsertCollection(FakeMilvusCollection):
+        def upsert(self, payload):
+            raise RuntimeError("milvus down")
+
+    broken_store = MilvusVectorStore(collection_obj=BrokenUpsertCollection())
+    with pytest.raises(BizError) as excinfo:
+        broken_store.upsert([_sample_row()])
+    assert excinfo.value.code == 5005
 
 
 def test_vector_store_search_returns_only_row_fields_and_score():
@@ -813,6 +831,46 @@ def test_llm_gateway_chat_stream_and_retry():
     assert isinstance(excinfo.value, BizError)
 
 
+def test_llm_gateway_stream_chat_no_retry_after_delta():
+    """stream_chat：已通过 on_delta 发出增量后再抛异常 → 不重试、直接抛 GatewayError(5004)。"""
+    calls = {"n": 0}
+
+    def failing_chunks():
+        # 第一片正常产出，第二片抛异常（模拟流中途断开）
+        yield {"choices": [{"delta": {"content": "第一段"}}]}
+        raise RuntimeError("stream interrupted")
+
+    class StreamBrokenClient:
+        """流式客户端桩：create 只被调用一次，流在产出首个增量后中断。"""
+
+        def __init__(self):
+            self.calls = 0
+
+        @property
+        def chat(self):
+            return self
+
+        @property
+        def completions(self):
+            return self
+
+        def create(self, **kwargs):
+            calls["n"] += 1
+            self.calls += 1
+            return failing_chunks()
+
+    client = StreamBrokenClient()
+    gw = LLMGateway(model="m", client=client, max_retries=2, sleep_fn=lambda s: None)
+    deltas = []
+    with pytest.raises(GatewayError) as excinfo:
+        gw.stream_chat([{"role": "user", "content": "hi"}], on_delta=deltas.append)
+    assert excinfo.value.code == 5004
+    # 已发出增量：不重试（max_retries=2 也不应再次调用 create）
+    assert client.calls == 1 and calls["n"] == 1
+    # 已发出的增量只有第一段，不重复输出
+    assert deltas == ["第一段"]
+
+
 def test_embedding_gateway_outputs_and_batching():
     """embedding_gateway：dense+sparse+model_name/model_version、批量切分、查询嵌入、失败 5005。"""
     calls = []
@@ -849,14 +907,14 @@ def test_embedding_gateway_outputs_and_batching():
 
 
 def test_rerank_gateway_disabled_default_and_scoring():
-    """rerank_gateway：P1 默认禁用（调用抛异常由调用方降级）、启用后按分数截断 top_n、失败 5005。"""
+    """rerank_gateway：P1 默认禁用（调用抛异常由调用方降级）、启用后返回与 texts 等长对应的分数、失败 5005。"""
     # 默认禁用：调用即抛 GatewayError（不重试，直接由模块 7 降级融合序）
     disabled = RerankGateway()
     assert disabled.enabled is False and disabled.timeout == 10
     with pytest.raises(GatewayError) as excinfo:
         disabled.rerank("q", ["a", "b"], top_n=2)
     assert excinfo.value.code == 5005
-    # 启用 + 注入假打分：返回与候选顺序对应的分数，长度 ≤ top_n
+    # 启用 + 注入假打分：返回与候选顺序一一对应、等长的分数列表（不截断、不重排）
     calls = []
 
     def score_fn(query, texts):
@@ -866,9 +924,8 @@ def test_rerank_gateway_disabled_default_and_scoring():
     gw = RerankGateway(enabled=True, score_fn=score_fn)
     scores = gw.rerank("问题", ["t1", "t2", "t3"], top_n=2)
     assert calls == [("问题", ["t1", "t2", "t3"])]
-    assert len(scores) == 2
-    # 保留的是分数最高的两项（0.9、0.5），按原候选顺序返回
-    assert scores == [0.9, 0.5]
+    # 与 texts 等长且一一对应（top_n 截断留给模块 7 Reranker）
+    assert scores == [0.1, 0.9, 0.5]
     # 打分异常 → 5005
     broken = RerankGateway(enabled=True, score_fn=lambda q, t: (_ for _ in ()).throw(RuntimeError("x")))
     with pytest.raises(GatewayError) as excinfo2:

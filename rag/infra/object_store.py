@@ -163,7 +163,11 @@ class MinioObjectStore:
                     pass
 
     def exists(self, key: str) -> bool:
-        """判断对象是否存在（失败抛 BizError）。"""
+        """判断对象是否存在。
+
+        仅“对象不存在”（NoSuchKey / NotFound）返回 False；
+        其它异常（网络/认证/服务不可用等）一律抛 BizError(5005 依赖不可用)。
+        """
         validate_object_key(key)
         client = self._get_client()
         try:
@@ -172,11 +176,13 @@ class MinioObjectStore:
         except BizError:
             raise
         except Exception as exc:
-            # 不存在 vs 依赖异常的区分：按异常类型名/消息粗略判定，其它按不存在处理并返回 False
+            # 区分“对象不存在”与“依赖异常”：按异常类型名/消息识别 NoSuchKey/NotFound
             name = type(exc).__name__.lower()
-            if "nosuchkey" in name or "notfound" in name or "no such key" in str(exc).lower():
+            text = str(exc).lower()
+            if "nosuchkey" in name or "notfound" in name or "nosuchkey" in text or "not found" in text:
                 return False
-            return False
+            # 其它异常属于依赖不可用：按 5005 抛出，交由上层处理
+            raise BizError(CODE_DEPENDENCY_UNAVAILABLE, "原文件存在性检查失败：%s" % type(exc).__name__) from exc
 
 
 # ---------------------------------------------------------------------------

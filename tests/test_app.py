@@ -22,7 +22,7 @@ import rag.main as main_mod
 from rag.api import app as app_mod
 from rag.api.app import create_app
 from rag.infra import logging as log_mod
-from rag.infra.biz_repo import BizRepo
+from rag.infra.biz_repo import BizRepo, get_biz_repo, reset_biz_repo_for_tests
 from rag.infra.config import Settings
 from rag.infra.errors import BizError
 
@@ -49,11 +49,14 @@ def repo(tmp_path):
 
 @pytest.fixture(autouse=True)
 def _clean_logging_and_routers():
-    """每个用例前后清理日志器与临时注入的假路由模块，避免串扰。"""
+    """每个用例前后清理日志器、临时注入的假路由模块与业务库单例，避免串扰。"""
     saved = {name: sys.modules.get(name) for name in
              ("rag.api.routes_material", "rag.api.routes_unit", "rag.api.routes_meta", "rag.api.routes_qa")}
+    reset_biz_repo_for_tests()
     yield
     log_mod.reset_logging_for_tests()
+    # 清理 lifespan 注入的模块级仓储单例，避免影响后续用例
+    reset_biz_repo_for_tests()
     for name, mod in saved.items():
         if mod is None:
             sys.modules.pop(name, None)
@@ -82,8 +85,9 @@ def test_create_app_and_health(tmp_path):
         resp = client.get("/api/health")
         assert resp.status_code == 200
         assert resp.json() == {"code": 0, "message": "ok", "data": {"status": "ok"}}
-        # 建表 + 预置：6 张表、五类分类
+        # 建表 + 预置：6 张表、五类分类；lifespan 已将仓储注入模块级单例
         repo_obj = app.state.repo
+        assert get_biz_repo() is repo_obj
         assert len(repo_obj.list_categories()) == 5
         table_names = {r["name"] for r in repo_obj._query_all("SELECT name FROM sqlite_master WHERE type='table'")}
         for table in ("knowledge_category", "travel_material", "section", "knowledge_unit", "import_job", "missed_question"):
@@ -93,6 +97,37 @@ def test_create_app_and_health(tmp_path):
     app2 = create_app(settings=settings, static_dir=str(tmp_path / "static_missing"))
     with TestClient(app2):
         assert len(app2.state.repo.list_categories()) == 5
+
+
+def test_lifespan_injects_biz_repo_singleton(tmp_path):
+    """create_app(repo=xxx) 启动后：app.state.repo 与模块级 get_biz_repo() 均为同一实例。"""
+    injected = BizRepo(str(tmp_path / "injected.db"))
+    try:
+        app, _ = _make_app(tmp_path, repo=injected)
+        with TestClient(app) as client:
+            assert client.get("/api/health").status_code == 200
+            # lifespan 中通过 set_biz_repo 注入，保证路由/编排经 get_biz_repo() 拿到同一仓储
+            assert app.state.repo is injected
+            assert get_biz_repo() is injected
+    finally:
+        # 用例结束后恢复单例（reset 会关闭 BizRepo 实例）
+        reset_biz_repo_for_tests()
+
+
+def test_module_level_app_available_via_pep562_getattr(tmp_path, monkeypatch):
+    """PEP 562：import 无副作用；访问 rag.api.app.app 懒创建默认应用且不为 None。"""
+    # 直接 import 模块不产生模块级 app 属性（无创建应用副作用）
+    assert "app" not in app_mod.__dict__
+    # 用桩替换 create_app，避免创建真实应用；访问 `from rag.api.app import app` 走 __getattr__
+    sentinel = object()
+    monkeypatch.setattr(app_mod, "_default_app", None)
+    monkeypatch.setattr(app_mod, "create_app", lambda settings=None, validate_config=False: sentinel)
+    from rag.api.app import app as exported_app
+
+    assert exported_app is sentinel and exported_app is not None
+    assert app_mod.get_app() is sentinel
+    # 重复访问返回同一实例（懒创建一次）
+    assert app_mod.app is sentinel
 
 
 # ======================================================================
@@ -376,15 +411,13 @@ def test_main_worker_role_calls_import_pipeline_or_hints(tmp_path, monkeypatch, 
     assert code == 0 and called == [True]
 
 
-def test_main_api_role_config_error_exits_nonzero(tmp_path, capsys):
+def test_main_api_role_config_error_exits_nonzero(tmp_path, capsys, monkeypatch):
     """api 启动时缺必填配置 → 明确错误并返回非 0，不打印密钥。"""
     cfg = tmp_path / "config.yaml"
     cfg.write_text("logging:\n  path: %s\n" % str(tmp_path / "app.log").replace("\\", "/"), encoding="utf-8")
-    # 清空环境中的密钥类变量，确保校验失败
-    import os
-
+    # 用 monkeypatch 清空环境中的密钥类变量（用例结束后自动恢复），确保校验失败
     for env_key in ("MINIO_ACCESS_KEY", "MINIO_SECRET_KEY", "LLM_API_KEY", "MONGODB_URI", "MILVUS_URI"):
-        os.environ.pop(env_key, None)
+        monkeypatch.delenv(env_key, raising=False)
     code = main_mod.main(["api", "--config", str(cfg)])
     out = capsys.readouterr()
     assert code != 0
