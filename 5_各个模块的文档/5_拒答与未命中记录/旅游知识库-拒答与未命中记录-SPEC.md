@@ -1,6 +1,6 @@
 # 旅游知识库 · 拒答与未命中记录 SPEC
 
-> 版本：v1.0（2026-12-21）
+> 版本：v1.1（2026-12-21 评审修正）
 > 所属模块：模块 5（用户端 07 页内提示消息区）
 > 依据：`1_PRD/旅游知识库PRD.md` 5.2.4/5.2.2/5.2.3/5.3.2/4.3/7.2/9.1/9.2 #12、`3_概要设计/数据实体设计.md` 5.6 QaRecord/5.7 MissedQuestion/6.9 ContextBlock/6.10 Answer/7/9.1 Q9/Q10、`3_概要设计/旅游知识库概要设计总纲.md` 5.3 第 3/8/10 步、7.3、10.1 D8/D9/D12、10.2 C8、`2_原型图/用户端/07-智能问答页-结果页.pen`（提示消息区）、`5_各个模块的文档/4_智能问答与引用来源/旅游知识库-智能问答与引用来源-SPEC.md` v1.1（交接）
 
@@ -18,11 +18,11 @@
 - **拒答时不展示引用来源区**：`Answer.abstained=true` 时 `qa.html` 不展示引用来源区与原文弹层；服务端**不推送 `citation` 事件**，`done.answer.citations=[]`（模块 4 v1.1 已统一）。本模块不改变引用来源展示规则（归模块 4）。
 - **生成失败 ≠ 拒答**：生成失败（`error` 事件，`code=5004`/`5005`/`4005`）按总纲 7.3 记 `Answer.abstained=true`，但**不写 `MissedQuestion`**；`MissedQuestion` 只在资料不足/超出范围/资料冲突的拒答分支写入（资料冲突是否写入见 T4）。
 - **`hit_material` 口径（与模块 4 一致）**：召回/融合后有候选即 `true`（即使最高分低于阈值被拒答仍为 `true`），无候选为 `false`（待确认）。
-- **`qa.html` 唯一 owner 为模块 4**：模块 4 在 `qa.html` 内预留提示消息区 DOM 容器与 `renderAbstainMessage(done)` 函数（入参 `done.message`，object `{type, text}`，默认 `null`，先按原型 07 占位文案）；**模块 5 不直接改 `qa.html`**，只定义输入格式、文案与判定规则，开发阶段由模块 4 按其 Spec 落地函数体。
+- **`qa.html` 唯一 owner 为模块 4**：模块 4 在 `qa.html` 内预留提示消息区 DOM 容器与 `renderAbstainMessage(done)` 函数（**入参是 `done` 事件对象，函数内部读取 `done.message`**（object `{type, text}`，默认 `null`），先按原型 07 占位文案）；**模块 5 不直接改 `qa.html`**，只定义输入格式、文案与判定规则，开发阶段由模块 4 按其 Spec 落地函数体。
 - **不新增接口**：复用 `POST /api/qa/ask` 的 SSE `done` 事件（携带 `abstained`、`message`、`answer`）；本模块无独立 HTTP 接口。
-- **问答记录只落库**：`QaRecord` 写入归模块 4/7/8（`routes_qa` 触发 + `doc_store`/`biz_repo` 执行），**本模块不写 `QaRecord`/`Trace`**；本模块只定义 `MissedQuestion` 落库规则并由模块 8 `biz_repo.py` 在 SQLite 执行。
+- **问答记录只落库**：QaRecord/Trace 写入归模块 4/7/8（`routes_qa` 触发 + `doc_store` 执行）；`biz_repo` 只执行 `MissedQuestion`，本模块不写 `QaRecord`/`Trace`；本模块只定义 `MissedQuestion` 落库规则并由模块 8 `biz_repo.py` 在 SQLite 执行。
 - **未命中问题不做管理页面**：`MissedQuestion` 只落库，后台无管理页面、无查询接口（PRD 9.1）。
-- **拒答阈值默认值**：`0.25`（总纲 D8，可配置 `abstain.threshold`，归模块 8 `config.py`）；**作用分数口径见 T1（待确认）**。
+- **拒答阈值默认值**：`0.25`（总纲 D8，可配置 `abstain.threshold`，归模块 8 `config.py`；配置项名称待模块 8 统一登记）；**作用分数口径见 T1（待确认）**。
 - `Rewriter`、`Reranker` 属 P1；P0 直通原问题、取融合序；检索默认参数 D12（`k_per_lane=20`、`top_n=5`、`token_budget=4000`、RRF k=60）。
 - 无账号体系：`Query.user_id="anonymous"`、`session_id`=请求 UUID、`acl=["public"]`（总纲 D3/D1）。
 
@@ -53,9 +53,9 @@
 | T2 | `MissedQuestion.reason_type` 枚举（数据实体 5.7，Q9） | **待确认**：数据实体 5.7 三个候选值为 `资料不足` / `未找到相关资料` / `超出资料范围`；默认统一写入 `资料不足`，不新增枚举；确认后回写数据实体 5.7 | 数据实体 5.7、9.1 Q9；PRD 5.2.4 |
 | T3 | 超出知识库范围判定（总纲 D8） | **待确认**：D8 称“问题明显不属五类范围时记‘超出资料范围’（具体分类判定 P1 用路由结果）”；**默认 P0 不单独判定超出范围，统一记“资料不足”**，提示消息区按模块 5 渲染能力保留“超出知识库范围”文案（P1 再定判定）；`RoutePlan.strategy=abstain` 时直接拒答（总纲 5.3 第 3 步） | 总纲 D8、5.3 第 3 步；PRD 5.2.4 |
 | T4 | 资料冲突判定与是否写入 `MissedQuestion`（PRD 5.2.4；总纲未定义） | **待确认**：总纲未定义资料冲突检测算法；**默认 P0 不自动判定资料冲突，仅保留“资料冲突”提示的渲染能力（P1 再定判定）**；数据实体 5.7 的 `reason_type` 没有“资料冲突”取值 → **资料冲突不写 `MissedQuestion`**（如需写入，需回写数据实体 5.7 枚举） | PRD 5.2.4；数据实体 5.7；总纲未定义 |
-| T5 | `MissedQuestion.category_code` 是否写入及来源（数据实体 Q10；总纲 D9） | **待确认**：默认按 D9 取本次最高分命中单元的分类（`KnowledgeUnit.category_code`）；无命中时为空（`null`/不写） | 总纲 D9；数据实体 Q10 |
+| T5 | `MissedQuestion.category_code` 是否写入及来源（数据实体 Q10；总纲 D9） | **待确认**：默认按 D9 取本次最高分命中单元的分类（经最高分命中 `ScoredChunk.chunk.chunk_id` → `KnowledgeUnit.category_code` 回查，不依赖 `ContextBlock`）；无命中时为空（`null`/不写） | 总纲 D9；数据实体 Q10 |
 | T6 | `missing_info` 文案生成方式 | **待确认**：默认固定模板占位（不调模型），如“未在知识库中找到相关资料。缺少信息：（占位）请补充具体信息或换个问法。”；模板可含通用占位，不编造具体缺失事实；P1 可再考虑由生成模型产出缺失说明 | 原型 07；PRD 5.2.4 |
-| T7 | `done.message.type` 与 `reason_type` 的映射 | **待确认**：`done.message.type` 用原型三种提示名 `资料不足` / `超出知识库范围` / `资料冲突`；与数据实体 5.7 `reason_type`（资料不足 / 未找到相关资料 / 超出资料范围）不是同一枚举，默认映射：`资料不足 → 资料不足`、`超出资料范围 → 超出知识库范围`、`未找到相关资料 → 资料不足`；`资料冲突` 无对应 `reason_type`（不写 `MissedQuestion`，见 T4） | 原型 07；数据实体 5.7；模块 4 v1.1 `done.message` |
+| T7 | `done.message.type` 与 `reason_type` 的映射（方向：`reason_type → done.message.type`） | **待确认**：`done.message.type` 用原型三种提示名 `资料不足` / `超出知识库范围` / `资料冲突`；与数据实体 5.7 `reason_type`（资料不足 / 未找到相关资料 / 超出资料范围）不是同一枚举。正向（`reason_type → done.message.type`）：`资料不足 → 资料不足`、`超出资料范围 → 超出知识库范围`、`未找到相关资料 → 资料不足`。反向（`done.message.type → reason_type`）：`资料不足 → reason_type=资料不足`；`超出知识库范围 → reason_type=超出资料范围`；`资料冲突 → 不写 MissedQuestion`（数据实体 5.7 无该取值，见 T4） | 原型 07；数据实体 5.7；模块 4 v1.2 `done.message` |
 | T8 | 资料不足提示是否列出具体缺失信息（PRD 5.2.4“说明缺少哪些信息”） | **待确认**：默认提示文案为通用模板（T6），不逐项列出具体缺失信息；若产品确认需列出，由模块 7 生成侧补充（P1） | PRD 5.2.4；原型 07 |
 | T9 | 拒答时 `done.message.text` 与 `answer.text` 是否同文案 | **待确认**：默认 `done.message.text` 为提示消息区文案（原型 07 占位），`done.answer.text` 为同一提示文案或空串；模块 4 v1.1 示意中 `done.answer.text` 与 `done.message.text` 相同，保持一致 | 原型 07；模块 4 v1.1 事件示例 |
 
@@ -74,7 +74,7 @@
 
 ## 2. 页面范围（2_原型图/用户端/07-智能问答页-结果页.pen；页内提示消息区，不新增页面）
 
-> 07 页 `qa.html` 为模块 4 唯一 owner；本模块只定义提示消息区的**输入、文案与渲染规则**，不直接修改 `qa.html`。模块 4 在 `qa.html` 内预留提示消息区 DOM 容器与 `renderAbstainMessage(done)` 函数（入参 `done.message`），开发阶段由模块 4 按本 Spec 落地函数体/文案。
+> 07 页 `qa.html` 为模块 4 唯一 owner；本模块只定义提示消息区的**输入、文案与渲染规则**，不直接修改 `qa.html`。模块 4 在 `qa.html` 内预留提示消息区 DOM 容器与 `renderAbstainMessage(done)` 函数（**入参是 `done` 事件对象，函数内部读取 `done.message`**），开发阶段由模块 4 按本 Spec 落地函数体/文案。
 
 | 页面 | 区块 | 字段/元素 | 操作与显示规则 |
 | ---- | ---- | --------- | -------------- |
@@ -94,7 +94,7 @@
 **渲染函数约定（供模块 4 `qa.html` 实现）**：
 
 - 函数名：`renderAbstainMessage(done)`（`qa.html` 内预留，模块 4 owner）。
-- 入参：`done` 事件对象中的 `done.message`，结构 `{type: string, text: string}`；`done.message` 默认为 `null`。
+- 入参：**`done` 事件对象**，函数内部读取 `done.message`（object `{type: string, text: string}` 或 `null`，默认 `null`）。
 - 行为：`abstained=true` 时显示提示消息区 → 按 `done.message.type` 切换标题与样式（三种互斥）→ 显示 `done.message.text`（为空时用默认文案）；隐藏引用来源区与原文弹层；不渲染 [查看原文]。
 - 本模块提供：`type` 取值集合（三种）、默认 `text` 文案、`type` 与 `reason_type` 映射（T7）；不直接改 `qa.html` 代码。
 
@@ -113,7 +113,7 @@
   - `category_code`（引用 `KnowledgeCategory.code`；默认取最高分命中单元的分类，无命中为空，T5 待确认）
   - `asked_at`（提问时间，取本次问答时间）
   - `created_at`（创建时间，落库时间）
-- **写入时机**：仅在 `abstained=true` 且为**拒答**（资料不足/超出范围/资料冲突中的“资料不足”“超出资料范围”）分支写入；同一 `qa_record_id` 至多一条。
+- **写入时机**：仅在 `abstained=true` 且为**拒答**（资料不足/超出范围/资料冲突中的“资料不足”“超出资料范围”）分支写入；单轮问答一次拒答写一条（默认口径，待确认）。
 - **不写入的场景**：生成失败（`error` 事件，`code=5004`/`5005`/`4005`）、请求校验失败（`4001`）、限流（`4002`）、正常回答（`abstained=false`）；`RoutePlan.strategy=direct`（如有直答）不写。
 - **不做管理页面**：只落库，不提供查询接口与管理页面（PRD 9.1）。
 - **写入归属**：规则由本模块定义（判定条件、字段取值、时机），持久化由模块 8 `infra/biz_repo.py` 的 MissedQuestion 仓储方法执行；本模块不直接写 SQL。
@@ -126,7 +126,7 @@
 
 ### 3.3 ContextBlock 上下文块 / Answer 回答（只读引用，判定参考）
 
-- `ContextBlock`：`cid`、`text`、`origin`、`chunk_id`；拒答时为空列表（未构建上下文/不提供给生成）；仅作判定参考与分类来源回查（`chunk_id → KnowledgeUnit.category_code`，T5）。
+- `ContextBlock`：`cid`、`text`、`origin`、`chunk_id`；拒答时 `ContextBlock` 可能为空或已构建，取决于模块 7 的拒答判定时机（总纲 5.3 第 7→8 步顺序，由模块 7 Spec 定，待确认）；`category_code` 的 T5 回查取最高分命中 `ScoredChunk.chunk.chunk_id` → `KnowledgeUnit.category_code`，不依赖 `ContextBlock`。
 - `Answer`：`text`、`citations`、`abstained`、`trace_id`；拒答时 `abstained=true`、`citations=[]`。
 
 ### 3.4 状态与枚举
@@ -174,7 +174,7 @@ data: {"answer":{"text":"未在知识库中找到相关资料。缺少信息：�
 
 - **说明**：拒答分支**不推送 `citation` 事件**；`done` 中 `abstained=true`、`done.answer.citations=[]`。拒答时 `done.message` 必为非空 object（除非 T9/实现约定退化，默认保证非空）。
 - **`done.message.type` 取值**：`资料不足` / `超出知识库范围` / `资料冲突`（三种互斥）。
-- **`reason_type` 写入值**：默认 `资料不足`（T2 默认）；`done.message.type` 与 `reason_type` 的映射见 T7（待确认）。
+- **`reason_type` 写入值**：默认 `资料不足`（T2 默认）；`done.message.type` 与 `reason_type` 的映射见 T7（待确认）。反向（`done.message.type → reason_type`）：`资料不足 → reason_type=资料不足`；`超出知识库范围 → reason_type=超出资料范围`；`资料冲突 → 不写 MissedQuestion`。
 
 ### 4.2 不新增的接口（明确非目标）
 
@@ -186,8 +186,8 @@ data: {"answer":{"text":"未在知识库中找到相关资料。缺少信息：�
 
 | 配置项 | 默认值 | 说明 |
 | ------ | ------ | ---- |
-| `abstain.threshold` | `0.25` | 拒答阈值（总纲 D8，可配置、待评测校准）；作用分数口径见 T1 |
-| `abstain.score_source` | 待模块 7 定 | 阈值作用分数来源：召回相似度分 / 重排分（0~1），默认不对 RRF 融合分直接比较（T1） |
+| `abstain.threshold` | `0.25` | 拒答阈值（总纲 D8，可配置、待评测校准）；作用分数口径见 T1；配置项名称待模块 8 统一登记 |
+| `abstain.score_source` | 待模块 7 定 | 阈值作用分数来源：召回相似度分 / 重排分（0~1），默认不对 RRF 融合分直接比较（T1）；配置项名称待模块 8 统一登记 |
 
 ## 5. 业务规则
 
@@ -266,12 +266,12 @@ data: {"answer":{"text":"未在知识库中找到相关资料。缺少信息：�
 
 | 路径 | 归属 | 说明 |
 | ---- | ---- | ---- |
-| `rag/static/qa.html` | 模块 4 | 07 页；模块 4 已预留提示消息区 DOM 容器与 `renderAbstainMessage(done)`（入参 `done.message`）；本模块不直接修改，只提供输入格式、文案与判定规则 |
+| `rag/static/qa.html` | 模块 4 | 07 页；模块 4 已预留提示消息区 DOM 容器与 `renderAbstainMessage(done)`（**入参是 `done` 事件对象，函数内部读取 `done.message`**）；本模块不直接修改，只提供输入格式、文案与判定规则 |
 | `rag/orchestration/query_pipeline.py` | 模块 7 | 在线查询链编排；按本 Spec 实现 abstain 分支（触发条件、`RoutePlan.strategy=abstain` 直接拒答、调用模块 5 规则/模块 8 写入） |
 | `rag/components/generator.py` | 模块 7 | 拒答话术与 `Answer.abstained`；按本 Spec 产出 `done.message` 文案/结构（默认固定模板，T6） |
 | `rag/api/routes_qa.py` | 模块 4 | `POST /api/qa/ask`；透传 `done.message` / `done.abstained` / `done.answer.citations=[]`；不推送 `citation` 事件；本模块不改 |
 | `rag/infra/biz_repo.py` | 模块 8 | `MissedQuestion` 仓储方法（SQLite 写入）；本模块不直接写 SQL，只调用/约定字段与时机 |
-| `rag/infra/config.py` | 模块 8 | 拒答阈值 `abstain.threshold`（默认 0.25，可配置）与分数来源配置（T1） |
+| `rag/infra/config.py` | 模块 8 | 拒答阈值 `abstain.threshold`（默认 0.25，可配置）与分数来源 `abstain.score_source`（T1）；配置项名称待模块 8 统一登记 |
 | `rag/infra/doc_store.py` | 模块 8 | MongoDB 写入 QaRecord/Trace（模块 4/7/8），本模块不改 |
 | `rag/contracts/models.py`、`rag/contracts/protocols.py` | 模块 8 | 契约对象（Answer、ContextBlock、Trace 等）；本模块不修改契约定义 |
 | `rag/orchestration/tracer.py`、`registry.py` | 模块 7/8 | Trace 记录与组件注册表；本模块不涉及 |
@@ -288,7 +288,7 @@ data: {"answer":{"text":"未在知识库中找到相关资料。缺少信息：�
 - [ ] 提示消息区无重试/管理入口按钮；`done.message=null` 但 `abstained=true` 时按默认“资料不足”文案渲染。
 - [ ] `abstained=false` 时不展示提示消息区。
 - [ ] 提示消息区为 07 页内区块，不新增页面；不提供未命中问题管理页面。
-- [ ] `renderAbstainMessage(done)` 调用入参为 `done.message`（`{type, text}`），由模块 4 在 `qa.html` 内实现；模块 5 不直接修改 `qa.html`（前端触发的展示切换作为手工验收入口）。
+- [ ] `renderAbstainMessage(done)` 的入参是 `done` 事件对象，函数内部读取 `done.message`（`{type, text}` 或 `null`），由模块 4 在 `qa.html` 内实现；模块 5 不直接修改 `qa.html`（前端触发的展示切换作为手工验收入口）。
 
 ### 7.2 接口与事件验收
 
@@ -305,7 +305,7 @@ data: {"answer":{"text":"未在知识库中找到相关资料。缺少信息：�
 - [ ] 拒答触发规则：无召回候选，或最高分低于阈值（默认 `0.25`，可配置 `abstain.threshold`）；阈值作用于召回相似度分/重排分（0~1），**不与 RRF 融合分（单路最高≈0.0164、两路最高≈0.0328）直接比较**（T1 待确认口径已写入实现与测试）。
 - [ ] 三种提示互斥，`done.message.type` 唯一；不出现两种提示同时展示。
 - [ ] `MissedQuestion` 字段完整且与数据实体 5.7 一致：`missed_id`、`qa_record_id`、`question`、`reason_type`、`missing_info`、`category_code`、`asked_at`、`created_at`。
-- [ ] `reason_type` 默认写 `资料不足`；只允许数据实体 5.7 的 `资料不足` / `未找到相关资料` / `超出资料范围` 三个值，不新增“资料冲突”等枚举；`done.message.type` 与 `reason_type` 按 T7 默认映射（待确认）。
+- [ ] `reason_type` 默认写 `资料不足`；只允许数据实体 5.7 的 `资料不足` / `未找到相关资料` / `超出资料范围` 三个值，不新增“资料冲突”等枚举；`done.message.type` 与 `reason_type` 按 T7 默认映射（待确认）；反向：`done.message.type=资料不足 → reason_type=资料不足`，`done.message.type=超出知识库范围 → reason_type=超出资料范围`，`done.message.type=资料冲突 → 不写 MissedQuestion`。
 - [ ] `qa_record_id` 关联本次 `QaRecord.record_id`；`question` 为用户原始提问。
 - [ ] `category_code` 有命中时取最高分命中单元的 `category_code`、无命中时为空（T5 待确认）。
 - [ ] `missing_info` 为固定模板占位文案（不调模型，T6 默认）。

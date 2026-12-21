@@ -1,6 +1,6 @@
 # 旅游知识库 · 智能问答与引用来源 SPEC
 
-> 版本：v1.1（2026-12-21 评审修正）
+> 版本：v1.2（2026-12-21 评审修正）
 > 所属模块：模块 4（用户端 07 页主体）
 > 依据：`1_PRD/旅游知识库PRD.md` 5.2.2/5.2.3/5.3.1/5.3.2、`3_概要设计/数据实体设计.md` 5.6 QaRecord/5.7 MissedQuestion/6.5～6.12、`3_概要设计/旅游知识库概要设计总纲.md` 3.5/4.1/5.3/6.3/6.4/7.3/7.4/8.1～8.3/10.1（D1/D3/D11/D12/D14/D16）、`2_原型图/用户端/07-智能问答页-结果页.pen`、`5_各个模块的文档/3_首页与问答入口/旅游知识库-首页与问答入口-SPEC.md`（`qa.html?q=...&ask=1` 交接）
 
@@ -14,7 +14,7 @@
 
 - **回答只依据已发布知识**：召回过滤条件在 Milvus 存储层执行，`tenant="default"`、`acl` 含 `"public"`、`published=true`，且对应 `KnowledgeUnit.publish_status=已发布`；未发布与已下架知识不参与回答（PRD 5.3.1）。
 - **引用来源必须与实际用于回答的知识单元一致**：引用卡片来自本次 `ContextBlock`（即实际放入上下文供生成使用的片段），不得标注未使用的资料；引用编号 `[n]` 对应 `ContextBlock.cid`，与回答正文标注一一对应；`Answer.citations` 中 `(cid, origin)` 与 `ContextBlock` 一致。
-- **`Answer.abstained = true` 时**：后端 `done` 事件中 `abstained=true`，`qa.html` 据此**隐藏/不渲染引用来源区与原文弹层**，只展示提示消息区。**页面 owner 与交接**：`qa.html` 仍为模块 4 唯一 owner；模块 4 在 `qa.html` 内预留提示消息区 DOM 容器与 `renderAbstainMessage(done)` 函数（先按原型 07 占位文案，入参统一为 `done.message`，默认 `null`）；模块 5 不直接改 `qa.html`，只定义输入 `done.message`（object `{type, text}`）与文案/判定规则，开发阶段由模块 4 按其 Spec 落地函数体；拒答判定规则与 `MissedQuestion` 落库归模块 5。
+- **`Answer.abstained = true` 时**：后端 `done` 事件中 `abstained=true`，`qa.html` 据此**隐藏/不渲染引用来源区与原文弹层**，只展示提示消息区。**页面 owner 与交接**：`qa.html` 仍为模块 4 唯一 owner；模块 4 在 `qa.html` 内预留提示消息区 DOM 容器与 `renderAbstainMessage(done)` 函数（入参为 `done` 事件对象，内部读取 `done.message`，object `{type, text}`，默认 `null`；先按原型 07 占位文案）；模块 5 不直接改 `qa.html`，只定义 `done.message` 的输入格式与文案/判定规则，开发阶段由模块 4 按其 Spec 落地函数体；拒答判定规则与 `MissedQuestion` 落库归模块 5。
 - **生成失败不等于拒答**：生成失败（`error` 事件）按总纲 7.3 记 `Answer.abstained=true`，但**不写 `MissedQuestion`**；`MissedQuestion` 只由模块 5 在资料不足/超出范围/资料冲突拒答时写入。
 - 状态枚举不新增：本模块不写 `KnowledgeUnit.publish_status`、`TravelMaterial.parse_status`、`ImportJob.status` 任何新值；`RoutePlan.strategy` 仅 `direct` / `retrieve` / `clarify` / `abstain`（9.3 契约枚举）。
 - 检索默认参数（总纲 D12，可配置、待评测校准）：`k_per_lane=20`、`top_n=5`、`token_budget=4000`、RRF `k=60`；并发只在召回（dense/sparse 两路并发）。
@@ -29,7 +29,7 @@
 - 页面：`rag/static/qa.html`——07 智能问答页（结果页）。
 - 接口：`POST /api/qa/ask`（1 个接口，SSE 流式）。
 - 数据实体：QaRecord（写入 MongoDB）、Trace/TraceEvent（写入 MongoDB，内嵌 SubQuery/RoutePlan/ScoredChunk/ContextBlock）、Answer、ContextBlock、Query、KnowledgeUnit/TravelMaterial/Section（只读回查引用来源）；MissedQuestion（仅资料不足/超出范围/资料冲突拒答时由模块 5 写入，本模块不写；生成失败不写）。
-- 交接：读取 `qa.html?q=<问题>&ask=1`（来自模块 3 首页跳转），`ask=1` 时自动发起提问；`abstained=true` 时 `qa.html` 调用页内预留的 `renderAbstainMessage(done)` 渲染提示消息区（入参 `done.message`，模块 5 定义其内容与规则）。
+- 交接：读取 `qa.html?q=<问题>&ask=1`（来自模块 3 首页跳转），`ask=1` 时自动发起提问；`abstained=true` 时 `qa.html` 调用页内预留的 `renderAbstainMessage(done)`（入参为 `done` 事件对象，内部读取 `done.message`，object `{type, text}`，默认 `null`；模块 5 定义其内容与规则）渲染提示消息区。
 
 ### 0.4 相关文档
 
@@ -87,7 +87,7 @@
 | 07 | 答案区 | 标题“回答（流式逐步展示）”+ 说明“回答以流式方式逐步展示；每句结论后用 [n] 标注引用编号。”；回答正文框（SSE `delta` 逐段追加，`[n]` 行内渲染为引用编号）；生成中显示“正在生成……”占位/光标；完成后展示引用来源区 | 流式展示中禁止重复提交（[重新提问] 置灰或提示等待）；完成后可 [查看原文]；不提供停止/重新生成按钮（T6，原型标注已写明未画） |
 | 07 | 引用来源区（PRD 5.2.3） | 标题“引用来源”+ 说明“按 PRD 5.2.3：至少包含资料名称、知识单元标题、原文定位信息；点击 [查看原文] 打开原文查看弹层。”；引用卡片按 `cid` 排序：`[n]` 编号、资料名称、知识单元标题、原文定位信息、[查看原文] 按钮；提示“引用来源必须与实际用于回答的知识单元一致，不得标注未使用的资料；引用编号 [1][2] 与回答正文标注一一对应。” | 仅当 `abstained=false` 且有引用时展示；[查看原文] → 打开原文查看弹层；无引用（如 direct 直答）时引用来源区不展示卡片（区块按有引用才渲染） |
 | 07 | 原文查看弹层（点击 [查看原文] 打开） | 弹层标题行：“原文查看 · [n] 知识单元标题” + [关闭]；资料名称｜知识单元标题；原文片段框（引用对应的原文片段与定位信息，默认 `ContextBlock.text`） | [查看原文] 打开；[关闭] 关闭弹层返回问答结果；可选点击遮罩/ESC 关闭 |
-| 07 | 提示消息区（PRD 5.2.4，`qa.html` 为模块 4 唯一 owner） | 拒答/资料不足时展示：资料不足提示、超出知识库范围提示、资料冲突提示（三种为互斥示例，同一时刻只出现一种）；文案说明缺少哪些信息或资料存在哪些不一致，不展示引用来源区；不写 MissedQuestion 页面 | **本模块负责**：`done` 事件 `abstained=true` 时隐藏引用来源区与原文弹层、显示提示消息区，并调用页内预留函数 `renderAbstainMessage(done)`（入参为 `done.message`，object `{type, text}`，默认 `null`；当前按原型 07 占位文案实现）；**模块 5 不直接改 `qa.html`**，只定义 `done.message` 的输入格式与文案/判定规则，开发阶段由模块 4 按其 Spec 落地函数体 |
+| 07 | 提示消息区（PRD 5.2.4，`qa.html` 为模块 4 唯一 owner） | 拒答/资料不足时展示：资料不足提示、超出知识库范围提示、资料冲突提示（三种为互斥示例，同一时刻只出现一种）；文案说明缺少哪些信息或资料存在哪些不一致，不展示引用来源区；不写 MissedQuestion 页面 | **本模块负责**：`done` 事件 `abstained=true` 时隐藏引用来源区与原文弹层、显示提示消息区，并调用页内预留函数 `renderAbstainMessage(done)`（入参为 `done` 事件对象，内部读取 `done.message`，object `{type, text}`，默认 `null`；当前按原型 07 占位文案实现）；**模块 5 不直接改 `qa.html`**，只定义 `done.message` 的输入格式与文案/判定规则，开发阶段由模块 4 按其 Spec 落地函数体 |
 | 07 | 页面标注（评审说明，非界面元素） | 页面名称、区块、PRD 5.2.3/5.2.4 对应关系、PRD 9.2 #14 待确认、按钮说明、停止/重新生成未画、单轮不读上轮上下文、不提供登录/历史会话/点赞点踩/复制引用 | 说明性内容 |
 
 **页面跳转与入口交接**：
@@ -104,7 +104,7 @@
 | 生成中 | 提交后收到 `meta` 前/后，SSE 连接打开 | 问题气泡显示；答案区流式追加；显示“正在生成……” | [重新提问] 置灰（防重复提交；是否允许中断待 T6） |
 | 完成-有引用 | `done`（`abstained=false`，`citations` 非空） | 答案正文 + 引用来源区（卡片）+ [查看原文] 可用；提示消息区隐藏 | [重新提问] 可用；[查看原文]/[关闭] |
 | 完成-无引用 | `done`（`abstained=false`，`citations` 为空） | 答案正文；引用来源区不渲染卡片（可显示“本次回答未引用资料来源”说明，或隐藏区块，默认隐藏） | [重新提问] 可用 |
-| 拒答（abstained=true） | `done`（`abstained=true`） | **不展示引用来源区**；展示提示消息区（调用页内 `renderAbstainMessage(done)`，入参 `done.message`；文案规则归模块 5）；答案区展示提示性文本 | [重新提问] 可用 |
+| 拒答（abstained=true） | `done`（`abstained=true`） | **不展示引用来源区**；展示提示消息区（调用页内 `renderAbstainMessage(done)`，入参为 `done` 事件对象，内部读取 `done.message`；文案规则归模块 5）；答案区展示提示性文本 | [重新提问] 可用 |
 | 错误 | `error` 事件或 HTTP/网络错误 | 答案区显示错误提示（如“回答生成失败，请稍后重试”/“请求过于频繁，请稍后再试”）；不展示引用来源区 | [重新提问] 可用 |
 
 ## 3. 数据实体
@@ -204,7 +204,7 @@ event: done        ← 完整 Answer 与落库标识（persisted），流结束
 | `done` | `answer` | object | 完整 Answer：`text`（完整回答文本）、`citations`（`[[cid, origin], ...]`，与 6.10 契约一致）、`abstained`（bool）、`trace_id`（string） |
 | `done` | `abstained` | bool | 是否拒答（同 `answer.abstained`；前端据此切换提示消息区、隐藏引用来源区） |
 | `done` | `record_id` | string | 问答记录 ID（同 `meta.record_id`） |
-| `done` | `message` | object | 拒答或补充提示信息（`{type, text}`；`abstained=true` 时为提示消息内容，作为 `renderAbstainMessage(done)` 的入参，文案/规则归模块 5；默认 `null`） |
+| `done` | `message` | object | 拒答或补充提示信息（`{type, text}`；`abstained=true` 时为提示消息内容，由 `renderAbstainMessage(done)` 内部读取 `done.message`，文案/规则归模块 5；默认 `null`） |
 | `done` | `persisted` | bool | 是否已成功落库 QaRecord/Trace（落库在 `done` 之前完成，失败为 `false`，不阻塞回答，记日志） |
 | `error` | `code` | int | 流内错误码（仅 `5004` 模型/生成失败、`5005` 依赖服务不可用/超时、`4005` 问答链路内部错误；4001/4002 在 SSE 建立前以 HTTP 400/429 JSON 返回，不发 `error` 事件） |
 | `error` | `message` | string | 可读中文错误信息 |
@@ -269,7 +269,7 @@ data: {"code":5004,"message":"回答生成失败，请稍后重试","trace_id":"
   - `category_code` 按 T7 默认不接收/忽略；确认启用前不作为既定参数。
   - `delta` 的文本已包含模型输出的 `[n]` 编号；后端不做二次改写（引用编号一致性由提示模板与后校验保证，属模块 7）。
   - `citation` 事件在 `done` 之前推送；`abstained=true` 时**不推送 `citation` 事件**，`done.answer.citations=[]`，前端据 `done.abstained` 切换区块。
-  - 停止/重新生成按钮本期不做（T6）；**客户端断开 SSE 连接时**后端停止生成并收尾；**本次请求不写 QaRecord（只记日志；或按 T14 写 error Trace，默认不写业务记录，待确认）**。
+  - 停止/重新生成按钮本期不做（T6）；**客户端断开 SSE 连接时**后端停止生成并收尾；**本次请求不写 QaRecord（只记日志；或写 error Trace，默认不写业务记录，待确认）**。
   - 落库顺序：查询链完成生成后先写 QaRecord/Trace，再发送 `done`（`done.persisted` 携带落库结果）；`error` 分支先发送 `error` 事件，再写 QaRecord(`abstained=true`)/Trace(`error`)，随后结束流。
 
 ### 4.2 限流约定
@@ -318,7 +318,7 @@ data: {"code":5004,"message":"回答生成失败，请稍后重试","trace_id":"
 3. 模块 7 编排：Rewrite（P0 直通）→ Route（`RoutePlan` 产出后发送 `meta`）→ 并发召回（dense/sparse，过滤 `published=true/tenant=default/acl含public`）→ RRF 融合 → Rerank（P0 跳过）→ ContextBuilder（`token_budget=4000`，每块 `cid`）→ Generator（固定五段提示模板，流式输出，正文带 `[n]`）→ 每步 `trace.add`。**citation 明细（`cid`、`origin`、`chunk_id`、`material_title`、`unit_title`、`text`）由模块 7 `query_pipeline` 经 `biz_repo` 只读回查组装，随回调/返回值交 `routes_qa.py` 转发，`routes_qa` 不查库；具体方法名由模块 7 Spec 定。**
 4. 模块 5 在 `query_pipeline` 的 abstain 分支负责拒答判定、提示文案与 `MissedQuestion` 落库；本模块不写 `MissedQuestion`（生成失败不进入该分支、不写 `MissedQuestion`）。
 5. 模块 7/8 将 `QaRecord`（含 `query`/`answer`/`hit_material`/`trace_id`）与 `Trace` 写入 MongoDB（`doc_store.py`）；**先落库、后发 `done`**，本模块等待落库结果并写入 `done.persisted`；落库失败只记日志、不回滚回答。每次问答更新耗时统计（总纲 5.3 第 10 步，归属模块 7/8）。
-6. 模块 4 前端 `qa.html`：收到 `meta` 显示问题气泡并清空答案区 → 收到 `delta` 逐段追加正文（`[n]` 行内渲染）→ 收到 `citation` 暂存 → 收到 `done`：`abstained=false` 时渲染引用来源区（引用卡片按 `cid` 排序）并隐藏提示消息区；`abstained=true` 时隐藏引用来源区/原文弹层，调用页内 `renderAbstainMessage(done)`（入参 `done.message`）→ 收到 `error` 时显示错误提示。
+6. 模块 4 前端 `qa.html`：收到 `meta` 显示问题气泡并清空答案区 → 收到 `delta` 逐段追加正文（`[n]` 行内渲染）→ 收到 `citation` 暂存 → 收到 `done`：`abstained=false` 时渲染引用来源区（引用卡片按 `cid` 排序）并隐藏提示消息区；`abstained=true` 时隐藏引用来源区/原文弹层，调用页内 `renderAbstainMessage(done)`（入参为 `done` 事件对象，内部读取 `done.message`）→ 收到 `error` 时显示错误提示。
 7. [查看原文]：使用 `citation` 中对应项的 `text`/`origin`/`material_title`/`unit_title` 打开弹层；[关闭] 关闭弹层。
 
 **原文定位与引用一致性规则**：
@@ -339,7 +339,7 @@ data: {"code":5004,"message":"回答生成失败，请稍后重试","trace_id":"
 | 模型/生成失败或超时 | 重试（指数退避，默认 2 次，总纲 8.2）后仍失败 → `error` 事件 `code=5004`，提示“回答生成失败，请稍后重试”；写 QaRecord（`abstained=true`、`citations=[]`、`hit_material` 按默认口径）与 Trace（`generate.error`）；**生成失败记 `abstained=true` 但不写 `MissedQuestion`**（`MissedQuestion` 只由模块 5 在资料不足/超出范围/资料冲突拒答时写入） |
 | 嵌入/向量库等依赖不可用/超时 | 重试后仍不可用 → `error` 事件 `code=5005`；可降级路径（单路）不整体失败 |
 | MongoDB 写入失败 | 不阻塞回答：`done.persisted=false`，记录错误日志（总纲 8.2） |
-| 客户端断开 SSE 连接 | 后端停止生成并收尾；本次请求不写 QaRecord（只记日志；或按 T14 写 error Trace，默认不写业务记录，待确认）；刷新页面后不展示上次结果（无会话历史） |
+| 客户端断开 SSE 连接 | 后端停止生成并收尾；本次请求不写 QaRecord（只记日志；或写 error Trace，默认不写业务记录，待确认）；刷新页面后不展示上次结果（无会话历史） |
 | 前端重复点击 [重新提问]/生成中重复提交 | 前端在生成中置灰 [重新提问] 并提示“正在生成回答，请稍候”；接口层限流兜底 |
 | `qa.html` 无 `q` 参数或 `ask` 非 1 | 不自动提问，等待用户输入 |
 | 引用为空但 `abstained=false`（如 direct 直答） | 回答正文正常展示；引用来源区不渲染卡片（隐藏或显示“本次回答未引用资料来源”，默认隐藏） |
@@ -365,7 +365,7 @@ data: {"code":5004,"message":"回答生成失败，请稍后重试","trace_id":"
 
 | 端 | 路径 | 说明 |
 | -- | ---- | ---- |
-| 前端 | `rag/static/qa.html` | 用户端 07 智能问答页（原生 HTML/CSS/JS 同页内联）：顶部问题输入行 + 唯一 [重新提问]、用户问题气泡、答案区（SSE `delta` 流式逐字/逐段展示、`[n]` 行内渲染）、引用来源区（引用卡片 + [查看原文]）、原文查看弹层（[关闭]）、`abstained=true` 时切换提示消息区（页内预留 DOM 容器与 `renderAbstainMessage(done)` 函数，入参 `done.message`，先按原型 07 占位文案；模块 5 不直接改本文件）、读取 `q`/`ask=1` 自动提问、错误提示与状态机；不新增独立静态文件（总纲 3.3：`index.html` / `qa.html` / `admin.html`） |
+| 前端 | `rag/static/qa.html` | 用户端 07 智能问答页（原生 HTML/CSS/JS 同页内联）：顶部问题输入行 + 唯一 [重新提问]、用户问题气泡、答案区（SSE `delta` 流式逐字/逐段展示、`[n]` 行内渲染）、引用来源区（引用卡片 + [查看原文]）、原文查看弹层（[关闭]）、`abstained=true` 时切换提示消息区（页内预留 DOM 容器与 `renderAbstainMessage(done)` 函数，入参为 `done` 事件对象，内部读取 `done.message`，object `{type, text}`，默认 `null`，先按原型 07 占位文案；模块 5 不直接改本文件）、读取 `q`/`ask=1` 自动提问、错误提示与状态机；不新增独立静态文件（总纲 3.3：`index.html` / `qa.html` / `admin.html`） |
 | 后端 | `rag/api/routes_qa.py` | `POST /api/qa/ask`：请求体 Pydantic 校验、限流、生成 `trace_id`/`record_id`/`Query`、SSE 事件转发（`meta`/`delta`/`citation`/`done`/`error`）、调用模块 7 查询链、触发落库并返回 `persisted`（落库在 `done` 之前）、错误码映射（4001/4002/5004/5005/4005）；不直接调组件或存储（总纲 4.4），不查库组装 citation 明细（由模块 7 交回） |
 | 测试 | `tests/test_routes_qa.py` | 问答接口单测（喂模块 7 假实现/假 gateway）：参数校验 4001、限流 4002、SSE 事件顺序与字段（meta 在 route 后 / delta / citation / done(带 persisted) / error）、abstained=true 不推 citation 且 done.answer.citations=[]、生成失败 5004、依赖不可用 5005、内部错误 4005、落库失败 persisted=false、`category_code` 默认忽略、断连不写 QaRecord |
 | 测试 | `tests/test_qa_rules.py` | 问答业务规则单测：`[n]` 与 `citations` 一致性校验、引用只来自 ContextBlock、Query 字段口径（session_id UUID、user_id=anonymous、acl=["public"]）、单轮不携带上轮上下文、缓存命中事件回放结构与 T13 落库口径、生成失败不写 MissedQuestion（与模块 5 假实现配合） |
@@ -403,7 +403,7 @@ data: {"code":5004,"message":"回答生成失败，请稍后重试","trace_id":"
 - [ ] 回答正文中 `[n]` 引用编号行内显示，并与引用来源卡片的编号一一对应。
 - [ ] 引用来源区按 `cid` 升序展示引用卡片：编号 `[n]`、资料名称、知识单元标题、原文定位信息、[查看原文] 按钮；展示提示“引用来源必须与实际用于回答的知识单元一致，不得标注未使用的资料”。
 - [ ] 点击 [查看原文] 打开原文查看弹层：标题“原文查看 · [n] 知识单元标题”、资料名称、知识单元标题、原文片段框；点击 [关闭] 关闭弹层。
-- [ ] `abstained=true` 时：**不展示引用来源区与原文弹层**，展示提示消息区（`qa.html` 页内 `renderAbstainMessage(done)` 以 `done.message` 为入参渲染；文案与判定规则按模块 5），提示消息说明缺少哪些信息或资料不一致；前端状态切换手工验收。
+- [ ] `abstained=true` 时：**不展示引用来源区与原文弹层**，展示提示消息区（`qa.html` 页内 `renderAbstainMessage(done)` 以 `done` 事件对象为入参、内部读取 `done.message` 渲染；文案与判定规则按模块 5），提示消息说明缺少哪些信息或资料不一致；前端状态切换手工验收。
 - [ ] 从首页跳转 `qa.html?q=<问题>&ask=1` 时自动填入问题并立即提问；直接访问 `qa.html` 不自动提问。
 - [ ] 生成中 [重新提问] 置灰防重复提交；错误时显示明确中文错误提示，不展示引用来源区。
 - [ ] 页面不提供：停止/重新生成按钮（T6，原型标注未画）、分类选择、点赞/点踩、复制引用、历史会话、登录入口。
@@ -421,13 +421,12 @@ data: {"code":5004,"message":"回答生成失败，请稍后重试","trace_id":"
 - [ ] 成功后落库顺序：先写 QaRecord/Trace，再发 `done`；`done.persisted=true`；MongoDB 写入失败时 `done.persisted=false` 且日志有错误记录。
 - [ ] 每次成功请求均写入一条 `QaRecord`（含 `question`、`query`、`answer`、`hit_material`、`citation_count`、`trace_id`、`asked_at`）与一条 `Trace`（`trace_id`、`query`、`events`、`created_at`）；`Query.session_id` 为 UUID、`user_id="anonymous"`、`acl=["public"]`。
 - [ ] `Trace.events` 依次包含 `rewrite`、`route`、`recall:dense`、`recall:sparse`、`fuse`、`rerank`、`context`、`generate` 步骤事件（每步含 `input`/`output`/`elapsed_ms`/`error`）；单路召回失败该步 `error` 非空、其余步骤继续。
-- [ ] MongoDB 写入失败时：回答仍完整返回，`done.persisted=false`，日志有错误记录（与上条同一口径）。
 
 ### 7.3 规则与边界验收
 
 - [ ] 回答只依据已发布知识：召回过滤 `published=true`、`tenant="default"`、`acl` 含 `"public"`，且对应 `KnowledgeUnit.publish_status=已发布`；待发布/已下架单元内容不出现在回答与引用中。
 - [ ] 引用来源只来自实际使用的 `ContextBlock`；未使用的资料不出现在引用卡片中；`[n]` 与引用卡片编号一一对应；不出现无编号引用的来源。
-- [ ] `abstained=true` 时前端不展示引用来源区；服务端不推送 `citation` 事件、`done.answer.citations=[]`；提示消息区由 `qa.html` 内 `renderAbstainMessage(done)` 按 `done.message` 渲染（规则归模块 5）。
+- [ ] `abstained=true` 时前端不展示引用来源区；服务端不推送 `citation` 事件、`done.answer.citations=[]`；提示消息区由 `qa.html` 内 `renderAbstainMessage(done)` 以 `done` 事件对象为入参、内部读取 `done.message` 渲染（规则归模块 5）。
 - [ ] 答案质量（PRD 5.2.2/5.3.2，配合模块 7 端到端演示验收）：忠实于检索内容，不编造资料中不存在的事实/数字/政策/结论；多知识单元问题能整合成完整回答并区分主次；资料含时间/季节/人群等限制时回答明确说明适用条件与范围；表达符合旅游行业术语与格式、有条理。
 - [ ] 单轮问答：每次请求生成新的 `trace_id`、`record_id`、`session_id`；不读取上一轮问答上下文；无会话历史。
 - [ ] Rewriter、Reranker 默认 P0 关闭：`rewrite` 步骤输出原问题 `SubQuery(origin="original")`、`rerank` 步骤直通融合序并标记跳过；开启后流程与事件结构不变。
