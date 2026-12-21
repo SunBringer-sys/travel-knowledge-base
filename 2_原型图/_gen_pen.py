@@ -246,7 +246,7 @@ def page_material_list():
             state_box("空态（无匹配资料）", ["暂无符合条件的资料。", "可调整筛选条件后重试，或点击右上角 [+ 上传资料] 新增资料。"]),
             state_box("加载态", ["正在加载资料列表……", "（列表区显示骨架占位，按钮置灰）"]),
             state_box("错误态", ["资料列表加载失败：请检查网络或服务状态后重试。", "页面提供 [重试] 按钮。"]),
-        ], gap=12, align="top"),
+        ], width="fill_container", gap=12, align="top"),
     ], width="fill_container", vertical=True, gap=10)
 
     note = page_footer_note("页面标注（评审说明，非界面元素）", [
@@ -316,7 +316,7 @@ def page_material_upload():
                 "失败原因：文件编码无法识别",
                 "处理：重新上传该资料（生成新版本 v2）。",
             ]),
-        ], gap=12, align="top"),
+        ], width="fill_container", gap=12, align="top"),
     ], width="fill_container", vertical=True, gap=10)
 
     note = page_footer_note("页面标注（评审说明，非界面元素）", [
@@ -399,7 +399,7 @@ def page_material_detail():
             state_box("解析中（资料解析状态）", ["解析状态：解析中", "进度：60%", "来自 import_job 任务状态（执行中）。"]),
             state_box("解析失败（资料解析状态）", ["解析状态：解析失败", "失败原因：文件编码无法识别", "操作：[重新上传（生成新版本）]。"]),
             state_box("重新上传后（新版本）", ["资料版本：v1 → v2", "旧版本已发布知识单元自动下架（保留记录）", "新解析出的知识单元：待发布"]),
-        ], gap=12, align="top"),
+        ], width="fill_container", gap=12, align="top"),
     ], width="fill_container", vertical=True, gap=10)
 
     note = page_footer_note("页面标注（评审说明，非界面元素）", [
@@ -479,7 +479,7 @@ def page_unit_list():
                 "加载态：列表骨架占位。",
                 "错误态：加载失败，提供 [重试]。",
             ]),
-        ], gap=12, align="top"),
+        ], width="fill_container", gap=12, align="top"),
     ], width="fill_container", vertical=True, gap=10)
 
     note = page_footer_note("页面标注（评审说明，非界面元素）", [

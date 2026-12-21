@@ -8,6 +8,8 @@
   R4 子节点超出父框或画板边界（按固定宽度估算）
   R5 空文本（content 为空或纯空白）
   R6 重复 id
+  R7 frame 没设 width 且直接子节点里有 ≥2 个 width=fill_container 的节点
+     （无宽父框里的 fill 子节点会被压成 0 宽，导致卡片竖排）
 
 用法：
   python _check_pen.py            # 只检查并打印 + 写报告
@@ -138,6 +140,12 @@ def check_file(path):
             if has_fill_text:
                 rule = "R2" if layout == "vertical" else "R1"
                 add(rule, npath, "frame 未设 width，存在 fill_container 子文本")
+
+            # R7：frame 未设 width，且直接子节点中 fill_container 的节点 ≥ 2 个
+            # （无宽父框无法给 fill 子节点分配宽度，多个卡片会被压成 0 宽竖排）
+            fill_child_count = sum(1 for c in children if _is_fill(c.get("width")))
+            if fill_child_count >= 2:
+                add("R7", npath, "frame 未设 width，存在 %d 个 fill_container 直接子节点" % fill_child_count)
 
         # 继续向下遍历
         for c in children:

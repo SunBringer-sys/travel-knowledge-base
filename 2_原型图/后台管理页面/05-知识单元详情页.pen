@@ -3,7 +3,7 @@
   "children": [
     {
       "type": "frame",
-      "id": "RABb1",
+      "id": "Wg9kv",
       "name": "知识单元详情页",
       "width": 1440,
       "height": 1320,
@@ -12,7 +12,7 @@
       "children": [
         {
           "type": "frame",
-          "id": "EfYYi",
+          "id": "jEPyq",
           "name": "左侧导航",
           "layout": "vertical",
           "width": 220,
@@ -33,7 +33,7 @@
           "children": [
             {
               "type": "text",
-              "id": "ObtE1",
+              "id": "f0neN",
               "name": "txt-旅游知识库 · 管理",
               "fill": "#222222",
               "content": "旅游知识库 · 管理端",
@@ -45,7 +45,7 @@
             },
             {
               "type": "text",
-              "id": "M5rfk",
+              "id": "yIKsr",
               "name": "txt-资料与知识单元管理",
               "fill": "#888888",
               "content": "资料与知识单元管理",
@@ -57,7 +57,7 @@
             },
             {
               "type": "frame",
-              "id": "uGZxP",
+              "id": "qOqdb",
               "name": "菜单",
               "layout": "vertical",
               "width": "fill_container",
@@ -71,7 +71,7 @@
               "children": [
                 {
                   "type": "text",
-                  "id": "u7rgp",
+                  "id": "UGlzU",
                   "name": "menu-资料管理",
                   "fill": "#666666",
                   "content": "资料管理",
@@ -83,7 +83,7 @@
                 },
                 {
                   "type": "text",
-                  "id": "kS70I",
+                  "id": "aj4Rj",
                   "name": "menu-知识单元",
                   "fill": "#111111",
                   "content": "知识单元",
@@ -99,7 +99,7 @@
         },
         {
           "type": "frame",
-          "id": "QPIzT",
+          "id": "K0rb3",
           "name": "主内容区",
           "layout": "vertical",
           "width": "fill_container",
@@ -113,7 +113,7 @@
           "children": [
             {
               "type": "frame",
-              "id": "z9gP1",
+              "id": "O9Go4",
               "name": "面包屑行",
               "width": "fill_container",
               "justifyContent": "space_between",
@@ -121,7 +121,7 @@
               "children": [
                 {
                   "type": "text",
-                  "id": "TnAgG",
+                  "id": "yMN19",
                   "name": "面包屑",
                   "fill": "#888888",
                   "content": "知识单元 / 知识单元详情",
@@ -133,7 +133,7 @@
                 },
                 {
                   "type": "text",
-                  "id": "jZ6iv",
+                  "id": "oKwS7",
                   "name": "txt-当前状态：待发布",
                   "fill": "#777777",
                   "content": "当前状态：待发布",
@@ -145,7 +145,7 @@
             },
             {
               "type": "frame",
-              "id": "dqEjt",
+              "id": "TM0cP",
               "name": "页头",
               "width": "fill_container",
               "justifyContent": "space_between",
@@ -153,7 +153,7 @@
               "children": [
                 {
                   "type": "text",
-                  "id": "WhIos",
+                  "id": "KBI5b",
                   "name": "页面标题",
                   "fill": "#222222",
                   "content": "知识单元详情",
@@ -163,14 +163,14 @@
                 },
                 {
                   "type": "frame",
-                  "id": "WRWQh",
+                  "id": "r9n38",
                   "name": "页头操作区",
                   "gap": 10,
                   "alignItems": "center",
                   "children": [
                     {
                       "type": "frame",
-                      "id": "vwAfG",
+                      "id": "crcHY",
                       "name": "按钮-← 返回知识单元列表",
                       "padding": [
                         8,
@@ -188,7 +188,7 @@
                       "children": [
                         {
                           "type": "text",
-                          "id": "HBhIe",
+                          "id": "NxCiV",
                           "name": "txt-← 返回知识单元列表",
                           "fill": "#222222",
                           "content": "← 返回知识单元列表",
@@ -200,7 +200,7 @@
                     },
                     {
                       "type": "frame",
-                      "id": "GNFb2",
+                      "id": "rLhZl",
                       "name": "按钮-发布",
                       "padding": [
                         8,
@@ -218,7 +218,7 @@
                       "children": [
                         {
                           "type": "text",
-                          "id": "NbhFZ",
+                          "id": "nhIiu",
                           "name": "txt-发布",
                           "fill": "#222222",
                           "content": "发布",
@@ -234,7 +234,7 @@
             },
             {
               "type": "frame",
-              "id": "qL7FW",
+              "id": "t0iBS",
               "name": "页面主体",
               "layout": "vertical",
               "width": "fill_container",
@@ -242,7 +242,7 @@
               "children": [
                 {
                   "type": "frame",
-                  "id": "L8M3u",
+                  "id": "N1jEm",
                   "name": "知识单元基本信息区",
                   "layout": "vertical",
                   "width": "fill_container",
@@ -261,14 +261,14 @@
                   "children": [
                     {
                       "type": "frame",
-                      "id": "rzIVh",
+                      "id": "nsvCO",
                       "name": "标题-基本信息",
                       "gap": 10,
                       "alignItems": "center",
                       "children": [
                         {
                           "type": "text",
-                          "id": "PsfLs",
+                          "id": "YR2o6",
                           "name": "txt-基本信息",
                           "fill": "#222222",
                           "content": "基本信息",
@@ -278,7 +278,7 @@
                         },
                         {
                           "type": "text",
-                          "id": "rxYA3",
+                          "id": "BetsF",
                           "name": "txt-字段来自 Knowl",
                           "fill": "#777777",
                           "content": "字段来自 KnowledgeUnit；状态枚举只用：待发布 / 已发布 / 已下架。",
@@ -290,7 +290,7 @@
                     },
                     {
                       "type": "frame",
-                      "id": "mWXpn",
+                      "id": "Hyq0b",
                       "name": "基本信息网格",
                       "layout": "vertical",
                       "width": "fill_container",
@@ -298,7 +298,7 @@
                       "children": [
                         {
                           "type": "frame",
-                          "id": "cpTMm",
+                          "id": "VGbVl",
                           "name": "字段行1",
                           "width": "fill_container",
                           "gap": 10,
@@ -306,7 +306,7 @@
                           "children": [
                             {
                               "type": "text",
-                              "id": "JQHxu",
+                              "id": "KbOfb",
                               "name": "txt-编号",
                               "fill": "#777777",
                               "content": "编号",
@@ -317,7 +317,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "Eqnpi",
+                              "id": "eAMfy",
                               "name": "txt-KU-0001",
                               "fill": "#222222",
                               "content": "KU-0001",
@@ -329,7 +329,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "qpczL",
+                              "id": "Nd4IF",
                               "name": "txt-标题",
                               "fill": "#777777",
                               "content": "标题",
@@ -340,7 +340,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "Mrvjq",
+                              "id": "dvgxX",
                               "name": "txt-浦东机场到市区交通",
                               "fill": "#222222",
                               "content": "浦东机场到市区交通",
@@ -354,7 +354,7 @@
                         },
                         {
                           "type": "frame",
-                          "id": "sv1JN",
+                          "id": "DLzTB",
                           "name": "字段行2",
                           "width": "fill_container",
                           "gap": 10,
@@ -362,7 +362,7 @@
                           "children": [
                             {
                               "type": "text",
-                              "id": "hONo4",
+                              "id": "S2GgQ",
                               "name": "txt-分类",
                               "fill": "#777777",
                               "content": "分类",
@@ -373,7 +373,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "YK9iW",
+                              "id": "rKV6t",
                               "name": "txt-交通（transpo",
                               "fill": "#222222",
                               "content": "交通（transport）",
@@ -385,7 +385,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "Aczcc",
+                              "id": "H0xSS",
                               "name": "txt-发布状态",
                               "fill": "#777777",
                               "content": "发布状态",
@@ -396,7 +396,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "pxmee",
+                              "id": "jHduF",
                               "name": "txt-待发布",
                               "fill": "#222222",
                               "content": "待发布",
@@ -410,7 +410,7 @@
                         },
                         {
                           "type": "frame",
-                          "id": "DgCkC",
+                          "id": "gAClY",
                           "name": "字段行3",
                           "width": "fill_container",
                           "gap": 10,
@@ -418,7 +418,7 @@
                           "children": [
                             {
                               "type": "text",
-                              "id": "b7N3z",
+                              "id": "SoIrS",
                               "name": "txt-来源资料",
                               "fill": "#777777",
                               "content": "来源资料",
@@ -429,7 +429,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "Y2COE",
+                              "id": "BfofY",
                               "name": "txt-上海交通指南（点击跳",
                               "fill": "#222222",
                               "content": "上海交通指南（点击跳转资料详情页）",
@@ -441,7 +441,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "iv6ja",
+                              "id": "zfYAG",
                               "name": "txt-来源版本",
                               "fill": "#777777",
                               "content": "来源版本",
@@ -452,7 +452,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "pQbtB",
+                              "id": "GQNzr",
                               "name": "txt-v1",
                               "fill": "#222222",
                               "content": "v1",
@@ -466,7 +466,7 @@
                         },
                         {
                           "type": "frame",
-                          "id": "PE4p8",
+                          "id": "ICB2y",
                           "name": "字段行4",
                           "width": "fill_container",
                           "gap": 10,
@@ -474,7 +474,7 @@
                           "children": [
                             {
                               "type": "text",
-                              "id": "tOKxW",
+                              "id": "bxt6U",
                               "name": "txt-来源资料ID",
                               "fill": "#777777",
                               "content": "来源资料ID",
@@ -485,7 +485,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "rLi5d",
+                              "id": "dKdQ2",
                               "name": "txt-mat_0001",
                               "fill": "#222222",
                               "content": "mat_0001",
@@ -497,7 +497,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "lz262",
+                              "id": "XWJKo",
                               "name": "txt-来源 Section",
                               "fill": "#777777",
                               "content": "来源 Section",
@@ -508,7 +508,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "EAYiI",
+                              "id": "eOMbQ",
                               "name": "txt-section_id",
                               "fill": "#222222",
                               "content": "section_id：sec_0001（标题路径：上海交通指南 › 机场交通 › 浦东机场）",
@@ -522,7 +522,7 @@
                         },
                         {
                           "type": "frame",
-                          "id": "Pupel",
+                          "id": "vrAWD",
                           "name": "字段行5",
                           "width": "fill_container",
                           "gap": 10,
@@ -530,7 +530,7 @@
                           "children": [
                             {
                               "type": "text",
-                              "id": "HwEVo",
+                              "id": "PwLYD",
                               "name": "txt-原文定位信息",
                               "fill": "#777777",
                               "content": "原文定位信息",
@@ -541,7 +541,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "DkVJr",
+                              "id": "ZFPUp",
                               "name": "txt-标题路径 + 行号：",
                               "fill": "#222222",
                               "content": "标题路径 + 行号：第 3 行（PDF 可选时记录页码）",
@@ -553,7 +553,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "dawuj",
+                              "id": "dGw5B",
                               "name": "txt-单元 ID",
                               "fill": "#777777",
                               "content": "单元 ID",
@@ -564,7 +564,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "tpw9J",
+                              "id": "YHPiM",
                               "name": "txt-unit_0001",
                               "fill": "#222222",
                               "content": "unit_0001",
@@ -578,7 +578,7 @@
                         },
                         {
                           "type": "frame",
-                          "id": "rsotL",
+                          "id": "BlXt6",
                           "name": "字段行6",
                           "width": "fill_container",
                           "gap": 10,
@@ -586,7 +586,7 @@
                           "children": [
                             {
                               "type": "text",
-                              "id": "aejMR",
+                              "id": "zqXDd",
                               "name": "txt-chunk_id",
                               "fill": "#777777",
                               "content": "chunk_id",
@@ -597,7 +597,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "Uyze8",
+                              "id": "c3YbE",
                               "name": "txt-—（待发布为空；发布",
                               "fill": "#222222",
                               "content": "—（待发布为空；发布并写入索引成功后生成）",
@@ -609,7 +609,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "PVJBp",
+                              "id": "GYIJc",
                               "name": "txt-发布时间 publi",
                               "fill": "#777777",
                               "content": "发布时间 published_at",
@@ -620,7 +620,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "MEWVH",
+                              "id": "CdlLg",
                               "name": "txt-—（发布成功后记录）",
                               "fill": "#222222",
                               "content": "—（发布成功后记录）",
@@ -634,7 +634,7 @@
                         },
                         {
                           "type": "frame",
-                          "id": "ZXgJt",
+                          "id": "cHFdf",
                           "name": "字段行7",
                           "width": "fill_container",
                           "gap": 10,
@@ -642,7 +642,7 @@
                           "children": [
                             {
                               "type": "text",
-                              "id": "tixWQ",
+                              "id": "qFqN0",
                               "name": "txt-更新时间",
                               "fill": "#777777",
                               "content": "更新时间",
@@ -653,7 +653,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "n68CR",
+                              "id": "KDfkZ",
                               "name": "txt-2026-12-21",
                               "fill": "#222222",
                               "content": "2026-12-21 10:05",
@@ -665,14 +665,14 @@
                             },
                             {
                               "type": "frame",
-                              "id": "tbEtk",
+                              "id": "gKcEK",
                               "name": "占位",
                               "width": "fill_container",
                               "children": []
                             },
                             {
                               "type": "frame",
-                              "id": "VuZZC",
+                              "id": "BL8xA",
                               "name": "占位",
                               "width": "fill_container",
                               "children": []
@@ -685,7 +685,7 @@
                 },
                 {
                   "type": "frame",
-                  "id": "Ebptu",
+                  "id": "sK08k",
                   "name": "知识内容区（只读）",
                   "layout": "vertical",
                   "width": "fill_container",
@@ -704,14 +704,14 @@
                   "children": [
                     {
                       "type": "frame",
-                      "id": "DxdaG",
+                      "id": "aF598",
                       "name": "标题-知识单元内容（只读）",
                       "gap": 10,
                       "alignItems": "center",
                       "children": [
                         {
                           "type": "text",
-                          "id": "JN8Tc",
+                          "id": "lDBzZ",
                           "name": "txt-知识单元内容（只读）",
                           "fill": "#222222",
                           "content": "知识单元内容（只读）",
@@ -721,7 +721,7 @@
                         },
                         {
                           "type": "text",
-                          "id": "E0z0X",
+                          "id": "fM8CL",
                           "name": "txt-内容必须与来源资料一",
                           "fill": "#777777",
                           "content": "内容必须与来源资料一致；用于回答引用来源展示。",
@@ -733,7 +733,7 @@
                     },
                     {
                       "type": "frame",
-                      "id": "U5Hhp",
+                      "id": "ExDSf",
                       "name": "内容正文框",
                       "layout": "vertical",
                       "width": "fill_container",
@@ -752,7 +752,7 @@
                       "children": [
                         {
                           "type": "text",
-                          "id": "FqUB6",
+                          "id": "PBYKP",
                           "name": "txt-从浦东机场前往市区，",
                           "fill": "#333333",
                           "content": "从浦东机场前往市区，可乘坐地铁 2 号线（浦东国际机场站 → 南京东路站，约 70 分钟）；",
@@ -764,7 +764,7 @@
                         },
                         {
                           "type": "text",
-                          "id": "XjZlF",
+                          "id": "ys9Pl",
                           "name": "txt-也可乘坐机场大巴前往",
                           "fill": "#555555",
                           "content": "也可乘坐机场大巴前往市区……（此处显示知识单元 content 正文，只读，不提供编辑入口）",
@@ -778,7 +778,7 @@
                     },
                     {
                       "type": "text",
-                      "id": "k905G",
+                      "id": "fz91Z",
                       "name": "txt-原文定位信息用于用户",
                       "fill": "#777777",
                       "content": "原文定位信息用于用户端“引用来源”展示：资料名称、知识单元标题、原文定位（标题路径 / 章节 / 行号 / 页码）。",
@@ -792,7 +792,7 @@
                 },
                 {
                   "type": "frame",
-                  "id": "wbDMc",
+                  "id": "VbTx5",
                   "name": "来源资料与定位区",
                   "layout": "vertical",
                   "width": "fill_container",
@@ -811,14 +811,14 @@
                   "children": [
                     {
                       "type": "frame",
-                      "id": "FTbiX",
+                      "id": "c42wD",
                       "name": "标题-来源资料与原文定位",
                       "gap": 10,
                       "alignItems": "center",
                       "children": [
                         {
                           "type": "text",
-                          "id": "tgTUz",
+                          "id": "XpVmM",
                           "name": "txt-来源资料与原文定位",
                           "fill": "#222222",
                           "content": "来源资料与原文定位",
@@ -828,7 +828,7 @@
                         },
                         {
                           "type": "text",
-                          "id": "ZkchV",
+                          "id": "QOBKi",
                           "name": "txt-每个知识单元必须保留",
                           "fill": "#777777",
                           "content": "每个知识单元必须保留来源资料与原文定位信息。",
@@ -840,14 +840,14 @@
                     },
                     {
                       "type": "frame",
-                      "id": "Mz0n3",
+                      "id": "Zkvuo",
                       "name": "来源行",
                       "gap": 8,
                       "alignItems": "center",
                       "children": [
                         {
                           "type": "text",
-                          "id": "lSM64",
+                          "id": "JnJa5",
                           "name": "txt-来源资料：上海交通指",
                           "fill": "#333333",
                           "content": "来源资料：上海交通指南（点击跳转资料详情页）",
@@ -857,7 +857,7 @@
                         },
                         {
                           "type": "text",
-                          "id": "ZafVb",
+                          "id": "EVCNX",
                           "name": "txt-｜ 来源 Secti",
                           "fill": "#333333",
                           "content": "｜ 来源 Section：sec_0001",
@@ -867,7 +867,7 @@
                         },
                         {
                           "type": "text",
-                          "id": "m36TB",
+                          "id": "gG5bc",
                           "name": "txt-｜ 定位：上海交通指",
                           "fill": "#333333",
                           "content": "｜ 定位：上海交通指南 › 机场交通 › 浦东机场 › 第 3 行",
@@ -879,7 +879,7 @@
                     },
                     {
                       "type": "text",
-                      "id": "uK0U6",
+                      "id": "BzPWX",
                       "name": "txt-来源资料或原文定位信",
                       "fill": "#777777",
                       "content": "来源资料或原文定位信息为引用来源展示依据；不可为空（由资料解析生成）。",
@@ -893,7 +893,7 @@
                 },
                 {
                   "type": "frame",
-                  "id": "iCruH",
+                  "id": "qPxFu",
                   "name": "状态示例区（非按钮，仅说明）",
                   "layout": "vertical",
                   "width": "fill_container",
@@ -912,14 +912,14 @@
                   "children": [
                     {
                       "type": "frame",
-                      "id": "YNVDs",
+                      "id": "dG8AF",
                       "name": "标题-状态与操作（三种状态示例，按当前状态只显示一种）",
                       "gap": 10,
                       "alignItems": "center",
                       "children": [
                         {
                           "type": "text",
-                          "id": "gGGxG",
+                          "id": "s0FML",
                           "name": "txt-状态与操作（三种状态",
                           "fill": "#222222",
                           "content": "状态与操作（三种状态示例，按当前状态只显示一种）",
@@ -931,14 +931,14 @@
                     },
                     {
                       "type": "frame",
-                      "id": "yVf8h",
+                      "id": "Gu7Gy",
                       "name": "状态示例-待发布（当前）",
                       "gap": 10,
                       "alignItems": "center",
                       "children": [
                         {
                           "type": "frame",
-                          "id": "IwVue",
+                          "id": "BDsHo",
                           "name": "状态-待发布",
                           "padding": [
                             3,
@@ -955,7 +955,7 @@
                           "children": [
                             {
                               "type": "text",
-                              "id": "bxyLb",
+                              "id": "Q2lfk",
                               "name": "txt-待发布",
                               "fill": "#555555",
                               "content": "待发布",
@@ -967,7 +967,7 @@
                         },
                         {
                           "type": "text",
-                          "id": "YnMLK",
+                          "id": "LwxY3",
                           "name": "txt-当前状态，页头只显示",
                           "fill": "#777777",
                           "content": "当前状态，页头只显示：[发布] 按钮（即上方页头按钮）。",
@@ -979,14 +979,14 @@
                     },
                     {
                       "type": "frame",
-                      "id": "EX9z7",
+                      "id": "cmbzF",
                       "name": "状态示例-已发布",
                       "gap": 10,
                       "alignItems": "center",
                       "children": [
                         {
                           "type": "frame",
-                          "id": "i5Fly",
+                          "id": "ZqSp4",
                           "name": "状态-已发布",
                           "padding": [
                             3,
@@ -1003,7 +1003,7 @@
                           "children": [
                             {
                               "type": "text",
-                              "id": "U7Ka4",
+                              "id": "FMAuz",
                               "name": "txt-已发布",
                               "fill": "#2F6B2F",
                               "content": "已发布",
@@ -1015,7 +1015,7 @@
                         },
                         {
                           "type": "text",
-                          "id": "yWnYc",
+                          "id": "KrXFb",
                           "name": "txt-已发布时，页头只显示",
                           "fill": "#777777",
                           "content": "已发布时，页头只显示：[下架] 按钮（替换 [发布]）。",
@@ -1027,14 +1027,14 @@
                     },
                     {
                       "type": "frame",
-                      "id": "C6Dh4",
+                      "id": "DQ3Ga",
                       "name": "状态示例-已下架",
                       "gap": 10,
                       "alignItems": "center",
                       "children": [
                         {
                           "type": "frame",
-                          "id": "XQjbK",
+                          "id": "iwN4z",
                           "name": "状态-已下架",
                           "padding": [
                             3,
@@ -1051,7 +1051,7 @@
                           "children": [
                             {
                               "type": "text",
-                              "id": "h2j2Y",
+                              "id": "MtMWn",
                               "name": "txt-已下架",
                               "fill": "#777777",
                               "content": "已下架",
@@ -1063,7 +1063,7 @@
                         },
                         {
                           "type": "text",
-                          "id": "xxGer",
+                          "id": "cI9pF",
                           "name": "txt-已下架时：无发布/下",
                           "fill": "#777777",
                           "content": "已下架时：无发布/下架按钮（只有返回知识单元列表入口，位于页头）。",
@@ -1075,7 +1075,7 @@
                     },
                     {
                       "type": "text",
-                      "id": "NDICz",
+                      "id": "IW0YH",
                       "name": "txt-点击 [发布] 只投",
                       "fill": "#777777",
                       "content": "点击 [发布] 只投递索引任务，知识单元保持“待发布”，Worker 写入 Milvus 成功后才置“已发布”、生成 chunk_id、记录 published_at；失败保持待发布并记录错误，可重试。",
@@ -1087,7 +1087,7 @@
                     },
                     {
                       "type": "text",
-                      "id": "aJlvc",
+                      "id": "J4NDo",
                       "name": "txt-点击 [下架] → ",
                       "fill": "#777777",
                       "content": "点击 [下架] → 二次确认 → 置“已下架”，保留记录，用户端不再检索与引用。",
@@ -1101,7 +1101,7 @@
                 },
                 {
                   "type": "frame",
-                  "id": "sDpvI",
+                  "id": "wjsRq",
                   "name": "页面标注（评审说明，非界面元素）",
                   "layout": "vertical",
                   "width": "fill_container",
@@ -1120,7 +1120,7 @@
                   "children": [
                     {
                       "type": "text",
-                      "id": "TDm6N",
+                      "id": "PH83U",
                       "name": "txt-页面标注（评审说明，",
                       "fill": "#333333",
                       "content": "页面标注（评审说明，非界面元素）",
@@ -1130,7 +1130,7 @@
                     },
                     {
                       "type": "text",
-                      "id": "yOuYT",
+                      "id": "y9Tmf",
                       "name": "txt-· 页面名称：知识单",
                       "fill": "#555555",
                       "content": "· 页面名称：知识单元详情页；路径建议 /admin/units/:id。",
@@ -1142,7 +1142,7 @@
                     },
                     {
                       "type": "text",
-                      "id": "wzjyz",
+                      "id": "rkXcq",
                       "name": "txt-· 基本信息字段：编",
                       "fill": "#555555",
                       "content": "· 基本信息字段：编号、标题、分类、发布状态、来源资料、来源版本、来源资料ID、来源 Section、原文定位信息、单元 ID、chunk_id、发布时间 published_at、更新时间。",
@@ -1154,7 +1154,7 @@
                     },
                     {
                       "type": "text",
-                      "id": "dqjcX",
+                      "id": "GqkQl",
                       "name": "txt-· 知识单元内容只读",
                       "fill": "#555555",
                       "content": "· 知识单元内容只读；不提供编辑、删除入口。",
@@ -1166,7 +1166,7 @@
                     },
                     {
                       "type": "text",
-                      "id": "L9gd7",
+                      "id": "uB8Js",
                       "name": "txt-· 页头操作区只有一",
                       "fill": "#555555",
                       "content": "· 页头操作区只有一套按钮：待发布 → 返回知识单元列表 + [发布]；已发布 → 返回知识单元列表 + [下架]；已下架 → 返回知识单元列表（无发布/下架按钮）。不同时出现发布与下架。",
@@ -1178,7 +1178,7 @@
                     },
                     {
                       "type": "text",
-                      "id": "fOgoZ",
+                      "id": "V8b8E",
                       "name": "txt-· [发布] 规则：",
                       "fill": "#555555",
                       "content": "· [发布] 规则：只投递索引任务，保持“待发布”、chunk_id 为空；索引写入成功后才置“已发布”并生成 chunk_id、published_at；失败保持待发布可重试。",
@@ -1190,7 +1190,7 @@
                     },
                     {
                       "type": "text",
-                      "id": "y3X5d",
+                      "id": "WvsXs",
                       "name": "txt-· [下架]：二次确",
                       "fill": "#555555",
                       "content": "· [下架]：二次确认后置“已下架”，保留记录，删除向量并清缓存。",
@@ -1202,7 +1202,7 @@
                     },
                     {
                       "type": "text",
-                      "id": "yCEPJ",
+                      "id": "zGyqz",
                       "name": "txt-· 状态枚举仅：待发",
                       "fill": "#555555",
                       "content": "· 状态枚举仅：待发布 / 已发布 / 已下架。",
@@ -1218,7 +1218,7 @@
             },
             {
               "type": "frame",
-              "id": "stHB8",
+              "id": "RyX6F",
               "name": "底部流程与跳转说明",
               "width": "fill_container",
               "padding": [
@@ -1235,7 +1235,7 @@
               "children": [
                 {
                   "type": "text",
-                  "id": "QdQTd",
+                  "id": "OMsV3",
                   "name": "txt-跳转：知识单元详情页",
                   "fill": "#555555",
                   "content": "跳转：知识单元详情页 →[来源资料] 资料详情页；→[发布]/[下架] 留在当前页更新状态；→[返回知识单元列表] 知识单元列表页。",

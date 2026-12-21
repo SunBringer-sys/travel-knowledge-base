@@ -3,7 +3,7 @@
   "children": [
     {
       "type": "frame",
-      "id": "vjtui",
+      "id": "Xl9rs",
       "name": "资料上传页",
       "width": 1440,
       "height": 1320,
@@ -12,7 +12,7 @@
       "children": [
         {
           "type": "frame",
-          "id": "G5NQm",
+          "id": "um19Y",
           "name": "左侧导航",
           "layout": "vertical",
           "width": 220,
@@ -33,7 +33,7 @@
           "children": [
             {
               "type": "text",
-              "id": "aV6GH",
+              "id": "KigqH",
               "name": "txt-旅游知识库 · 管理",
               "fill": "#222222",
               "content": "旅游知识库 · 管理端",
@@ -45,7 +45,7 @@
             },
             {
               "type": "text",
-              "id": "MewHF",
+              "id": "u374L",
               "name": "txt-资料与知识单元管理",
               "fill": "#888888",
               "content": "资料与知识单元管理",
@@ -57,7 +57,7 @@
             },
             {
               "type": "frame",
-              "id": "Kb4ov",
+              "id": "Dl8Kr",
               "name": "菜单",
               "layout": "vertical",
               "width": "fill_container",
@@ -71,7 +71,7 @@
               "children": [
                 {
                   "type": "text",
-                  "id": "SHJL3",
+                  "id": "olZMi",
                   "name": "menu-资料管理",
                   "fill": "#111111",
                   "content": "资料管理",
@@ -83,7 +83,7 @@
                 },
                 {
                   "type": "text",
-                  "id": "ZWg2X",
+                  "id": "lQYUV",
                   "name": "menu-知识单元",
                   "fill": "#666666",
                   "content": "知识单元",
@@ -99,7 +99,7 @@
         },
         {
           "type": "frame",
-          "id": "unpAx",
+          "id": "dqSJU",
           "name": "主内容区",
           "layout": "vertical",
           "width": "fill_container",
@@ -113,7 +113,7 @@
           "children": [
             {
               "type": "frame",
-              "id": "D8PpU",
+              "id": "EFQUR",
               "name": "面包屑行",
               "width": "fill_container",
               "justifyContent": "space_between",
@@ -121,7 +121,7 @@
               "children": [
                 {
                   "type": "text",
-                  "id": "pInhg",
+                  "id": "y0FiK",
                   "name": "面包屑",
                   "fill": "#888888",
                   "content": "资料管理 / 资料上传",
@@ -135,7 +135,7 @@
             },
             {
               "type": "frame",
-              "id": "vAeiS",
+              "id": "YUimB",
               "name": "页头",
               "width": "fill_container",
               "justifyContent": "space_between",
@@ -143,7 +143,7 @@
               "children": [
                 {
                   "type": "text",
-                  "id": "UJClx",
+                  "id": "bxvfF",
                   "name": "页面标题",
                   "fill": "#222222",
                   "content": "资料上传",
@@ -153,14 +153,14 @@
                 },
                 {
                   "type": "frame",
-                  "id": "jnJQH",
+                  "id": "r8NXk",
                   "name": "页头操作区",
                   "gap": 10,
                   "alignItems": "center",
                   "children": [
                     {
                       "type": "frame",
-                      "id": "bWkAp",
+                      "id": "MQmGG",
                       "name": "按钮-← 返回资料列表",
                       "padding": [
                         8,
@@ -178,7 +178,7 @@
                       "children": [
                         {
                           "type": "text",
-                          "id": "zsE6q",
+                          "id": "i6Qul",
                           "name": "txt-← 返回资料列表",
                           "fill": "#222222",
                           "content": "← 返回资料列表",
@@ -194,7 +194,7 @@
             },
             {
               "type": "frame",
-              "id": "qUCNI",
+              "id": "WaWtV",
               "name": "页面主体",
               "layout": "vertical",
               "width": "fill_container",
@@ -202,7 +202,7 @@
               "children": [
                 {
                   "type": "frame",
-                  "id": "ul3QK",
+                  "id": "KJJg6",
                   "name": "上传表单区",
                   "layout": "vertical",
                   "width": 860,
@@ -221,14 +221,14 @@
                   "children": [
                     {
                       "type": "frame",
-                      "id": "GX7vZ",
+                      "id": "UDjpD",
                       "name": "标题-上传旅游资料",
                       "gap": 10,
                       "alignItems": "center",
                       "children": [
                         {
                           "type": "text",
-                          "id": "HV7QH",
+                          "id": "O9I0F",
                           "name": "txt-上传旅游资料",
                           "fill": "#222222",
                           "content": "上传旅游资料",
@@ -238,7 +238,7 @@
                         },
                         {
                           "type": "text",
-                          "id": "r8CVH",
+                          "id": "SB90u",
                           "name": "txt-带 * 为必填项；资",
                           "fill": "#777777",
                           "content": "带 * 为必填项；资料格式以 Markdown 为主，PDF 可选。",
@@ -250,14 +250,14 @@
                     },
                     {
                       "type": "frame",
-                      "id": "fvroM",
+                      "id": "KWSgk",
                       "name": "表单项-分类",
                       "gap": 10,
                       "alignItems": "center",
                       "children": [
                         {
                           "type": "text",
-                          "id": "la3BU",
+                          "id": "Y7gaH",
                           "name": "txt-资料分类 *",
                           "fill": "#333333",
                           "content": "资料分类 *",
@@ -268,14 +268,14 @@
                         },
                         {
                           "type": "frame",
-                          "id": "gDzsG",
+                          "id": "NxdIR",
                           "name": "分类单选组",
                           "gap": 8,
                           "alignItems": "center",
                           "children": [
                             {
                               "type": "frame",
-                              "id": "mQRBA",
+                              "id": "tTGPz",
                               "name": "状态-○ 交通",
                               "padding": [
                                 3,
@@ -292,7 +292,7 @@
                               "children": [
                                 {
                                   "type": "text",
-                                  "id": "Op1YP",
+                                  "id": "Rdh48",
                                   "name": "txt-○ 交通",
                                   "fill": "#555555",
                                   "content": "○ 交通",
@@ -304,7 +304,7 @@
                             },
                             {
                               "type": "frame",
-                              "id": "jf7cQ",
+                              "id": "gIkui",
                               "name": "状态-○ 景点",
                               "padding": [
                                 3,
@@ -321,7 +321,7 @@
                               "children": [
                                 {
                                   "type": "text",
-                                  "id": "UdB11",
+                                  "id": "LOI7J",
                                   "name": "txt-○ 景点",
                                   "fill": "#555555",
                                   "content": "○ 景点",
@@ -333,7 +333,7 @@
                             },
                             {
                               "type": "frame",
-                              "id": "tIMoc",
+                              "id": "aseWv",
                               "name": "状态-○ 线路",
                               "padding": [
                                 3,
@@ -350,7 +350,7 @@
                               "children": [
                                 {
                                   "type": "text",
-                                  "id": "G1aae",
+                                  "id": "ZuOg3",
                                   "name": "txt-○ 线路",
                                   "fill": "#555555",
                                   "content": "○ 线路",
@@ -362,7 +362,7 @@
                             },
                             {
                               "type": "frame",
-                              "id": "utWNF",
+                              "id": "L7eN2",
                               "name": "状态-○ 美食",
                               "padding": [
                                 3,
@@ -379,7 +379,7 @@
                               "children": [
                                 {
                                   "type": "text",
-                                  "id": "Fd5AO",
+                                  "id": "Wb4HO",
                                   "name": "txt-○ 美食",
                                   "fill": "#555555",
                                   "content": "○ 美食",
@@ -391,7 +391,7 @@
                             },
                             {
                               "type": "frame",
-                              "id": "JCAka",
+                              "id": "YbOAy",
                               "name": "状态-○ 酒店",
                               "padding": [
                                 3,
@@ -408,7 +408,7 @@
                               "children": [
                                 {
                                   "type": "text",
-                                  "id": "wiipX",
+                                  "id": "IzOaU",
                                   "name": "txt-○ 酒店",
                                   "fill": "#555555",
                                   "content": "○ 酒店",
@@ -424,7 +424,7 @@
                     },
                     {
                       "type": "text",
-                      "id": "KvwZg",
+                      "id": "zoRsS",
                       "name": "txt-每次上传只能选择一个",
                       "fill": "#777777",
                       "content": "每次上传只能选择一个分类；分类固定五类，不设子分类。",
@@ -436,14 +436,14 @@
                     },
                     {
                       "type": "frame",
-                      "id": "e6qDP",
+                      "id": "KenZS",
                       "name": "表单项-名称",
                       "gap": 10,
                       "alignItems": "center",
                       "children": [
                         {
                           "type": "text",
-                          "id": "BA2nB",
+                          "id": "WaVcd",
                           "name": "txt-资料名称 *",
                           "fill": "#333333",
                           "content": "资料名称 *",
@@ -454,7 +454,7 @@
                         },
                         {
                           "type": "frame",
-                          "id": "JRbmV",
+                          "id": "voOH0",
                           "name": "输入-资料名称",
                           "width": 420,
                           "height": 36,
@@ -473,7 +473,7 @@
                           "children": [
                             {
                               "type": "text",
-                              "id": "PHFUt",
+                              "id": "qbbWf",
                               "name": "txt-请输入资料名称（如：",
                               "fill": "#888888",
                               "content": "请输入资料名称（如：上海交通指南）",
@@ -489,14 +489,14 @@
                     },
                     {
                       "type": "frame",
-                      "id": "DxIQs",
+                      "id": "qG2sG",
                       "name": "表单项-说明",
                       "gap": 10,
                       "alignItems": "start",
                       "children": [
                         {
                           "type": "text",
-                          "id": "S7Zhi",
+                          "id": "bcRGS",
                           "name": "txt-资料说明",
                           "fill": "#333333",
                           "content": "资料说明",
@@ -507,7 +507,7 @@
                         },
                         {
                           "type": "frame",
-                          "id": "dfhKH",
+                          "id": "bT56u",
                           "name": "输入-资料说明",
                           "width": 520,
                           "height": 70,
@@ -525,7 +525,7 @@
                           "children": [
                             {
                               "type": "text",
-                              "id": "gUEUx",
+                              "id": "lSmg1",
                               "name": "txt-选填：补充资料内容说",
                               "fill": "#888888",
                               "content": "选填：补充资料内容说明",
@@ -541,14 +541,14 @@
                     },
                     {
                       "type": "frame",
-                      "id": "qzibr",
+                      "id": "PUurd",
                       "name": "表单项-文件",
                       "gap": 10,
                       "alignItems": "start",
                       "children": [
                         {
                           "type": "text",
-                          "id": "JUZBV",
+                          "id": "BLWYs",
                           "name": "txt-上传文件 *",
                           "fill": "#333333",
                           "content": "上传文件 *",
@@ -559,7 +559,7 @@
                         },
                         {
                           "type": "frame",
-                          "id": "eQJDs",
+                          "id": "LWwqU",
                           "name": "文件拖拽选择区",
                           "layout": "vertical",
                           "width": 520,
@@ -580,7 +580,7 @@
                           "children": [
                             {
                               "type": "text",
-                              "id": "SDwoy",
+                              "id": "bZwpC",
                               "name": "txt-点击选择文件，或将 ",
                               "fill": "#555555",
                               "content": "点击选择文件，或将 Markdown 文件拖拽到此处",
@@ -593,7 +593,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "uIq8j",
+                              "id": "LR2Sd",
                               "name": "txt-支持 .md（Mar",
                               "fill": "#888888",
                               "content": "支持 .md（Markdown 为主）；.pdf（PDF 可选，是否启用解析待确认）",
@@ -606,7 +606,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "Z1R0C",
+                              "id": "kBXl5",
                               "name": "txt-已选择文件：未选择文",
                               "fill": "#555555",
                               "content": "已选择文件：未选择文件",
@@ -623,7 +623,7 @@
                     },
                     {
                       "type": "text",
-                      "id": "jmshx",
+                      "id": "dwVdS",
                       "name": "txt-文件格式与大小以上传",
                       "fill": "#777777",
                       "content": "文件格式与大小以上传校验为准；资料上传后自动进入解析，解析在后台进行。",
@@ -635,14 +635,14 @@
                     },
                     {
                       "type": "frame",
-                      "id": "ZDIbg",
+                      "id": "XkIT6",
                       "name": "表单操作",
                       "gap": 10,
                       "alignItems": "center",
                       "children": [
                         {
                           "type": "frame",
-                          "id": "ythZU",
+                          "id": "DXgo0",
                           "name": "按钮-提交",
                           "padding": [
                             8,
@@ -660,7 +660,7 @@
                           "children": [
                             {
                               "type": "text",
-                              "id": "X6Tyh",
+                              "id": "vEFqC",
                               "name": "txt-提交",
                               "fill": "#222222",
                               "content": "提交",
@@ -672,7 +672,7 @@
                         },
                         {
                           "type": "frame",
-                          "id": "kc3Nr",
+                          "id": "taRiP",
                           "name": "按钮-取消",
                           "padding": [
                             8,
@@ -690,7 +690,7 @@
                           "children": [
                             {
                               "type": "text",
-                              "id": "PusTU",
+                              "id": "GJIne",
                               "name": "txt-取消",
                               "fill": "#222222",
                               "content": "取消",
@@ -706,7 +706,7 @@
                 },
                 {
                   "type": "frame",
-                  "id": "x8bhk",
+                  "id": "pHxIL",
                   "name": "上传结果提示示例",
                   "layout": "vertical",
                   "width": "fill_container",
@@ -714,14 +714,14 @@
                   "children": [
                     {
                       "type": "frame",
-                      "id": "mERDu",
+                      "id": "mqDeH",
                       "name": "标题-上传结果提示（状态示例）",
                       "gap": 10,
                       "alignItems": "center",
                       "children": [
                         {
                           "type": "text",
-                          "id": "cLRkO",
+                          "id": "wim6v",
                           "name": "txt-上传结果提示（状态示",
                           "fill": "#222222",
                           "content": "上传结果提示（状态示例）",
@@ -733,14 +733,15 @@
                     },
                     {
                       "type": "frame",
-                      "id": "l9cRI",
+                      "id": "McSJp",
                       "name": "状态并排",
+                      "width": "fill_container",
                       "gap": 12,
                       "alignItems": "top",
                       "children": [
                         {
                           "type": "frame",
-                          "id": "spQtK",
+                          "id": "qguWV",
                           "name": "状态示例-上传成功 → 已创建解析任务",
                           "layout": "vertical",
                           "width": "fill_container",
@@ -759,7 +760,7 @@
                           "children": [
                             {
                               "type": "text",
-                              "id": "GWLQt",
+                              "id": "Zf1ff",
                               "name": "txt-上传成功 → 已创建",
                               "fill": "#333333",
                               "content": "上传成功 → 已创建解析任务",
@@ -769,7 +770,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "ZdsHN",
+                              "id": "MV3MT",
                               "name": "txt-资料已上传，已创建解",
                               "fill": "#555555",
                               "content": "资料已上传，已创建解析任务。",
@@ -781,7 +782,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "fm6ka",
+                              "id": "mqTNQ",
                               "name": "txt-当前解析状态：待解析",
                               "fill": "#555555",
                               "content": "当前解析状态：待解析（import_job：待执行）",
@@ -793,7 +794,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "nHs4b",
+                              "id": "ghu6v",
                               "name": "txt-操作：[查看资料详情",
                               "fill": "#555555",
                               "content": "操作：[查看资料详情] [返回资料列表]",
@@ -807,7 +808,7 @@
                         },
                         {
                           "type": "frame",
-                          "id": "B6XtI",
+                          "id": "HayMj",
                           "name": "状态示例-上传失败 / 校验失败",
                           "layout": "vertical",
                           "width": "fill_container",
@@ -826,7 +827,7 @@
                           "children": [
                             {
                               "type": "text",
-                              "id": "qgubW",
+                              "id": "Xf7Z5",
                               "name": "txt-上传失败 / 校验失",
                               "fill": "#333333",
                               "content": "上传失败 / 校验失败",
@@ -836,7 +837,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "BQwPg",
+                              "id": "rc9h6",
                               "name": "txt-未选择文件：请选择要",
                               "fill": "#555555",
                               "content": "未选择文件：请选择要上传的资料文件。",
@@ -848,7 +849,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "mO2v5",
+                              "id": "jmJRC",
                               "name": "txt-格式不支持：仅支持 ",
                               "fill": "#555555",
                               "content": "格式不支持：仅支持 Markdown（.md），PDF 可选。",
@@ -860,7 +861,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "yC3Il",
+                              "id": "SswlJ",
                               "name": "txt-未选择分类：请选择资",
                               "fill": "#555555",
                               "content": "未选择分类：请选择资料分类。",
@@ -874,7 +875,7 @@
                         },
                         {
                           "type": "frame",
-                          "id": "oh3uj",
+                          "id": "FmCEu",
                           "name": "状态示例-解析失败（资料详情页可见）",
                           "layout": "vertical",
                           "width": "fill_container",
@@ -893,7 +894,7 @@
                           "children": [
                             {
                               "type": "text",
-                              "id": "JozdW",
+                              "id": "BwdGC",
                               "name": "txt-解析失败（资料详情页",
                               "fill": "#333333",
                               "content": "解析失败（资料详情页可见）",
@@ -903,7 +904,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "o7Om2",
+                              "id": "YOCAE",
                               "name": "txt-解析状态：解析失败",
                               "fill": "#555555",
                               "content": "解析状态：解析失败",
@@ -915,7 +916,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "JuLvD",
+                              "id": "J15oZ",
                               "name": "txt-失败原因：文件编码无",
                               "fill": "#555555",
                               "content": "失败原因：文件编码无法识别",
@@ -927,7 +928,7 @@
                             },
                             {
                               "type": "text",
-                              "id": "uoe8n",
+                              "id": "Da3NW",
                               "name": "txt-处理：重新上传该资料",
                               "fill": "#555555",
                               "content": "处理：重新上传该资料（生成新版本 v2）。",
@@ -945,7 +946,7 @@
                 },
                 {
                   "type": "frame",
-                  "id": "QBRuN",
+                  "id": "VfNY8",
                   "name": "页面标注（评审说明，非界面元素）",
                   "layout": "vertical",
                   "width": "fill_container",
@@ -964,7 +965,7 @@
                   "children": [
                     {
                       "type": "text",
-                      "id": "zrLec",
+                      "id": "Cuh1F",
                       "name": "txt-页面标注（评审说明，",
                       "fill": "#333333",
                       "content": "页面标注（评审说明，非界面元素）",
@@ -974,7 +975,7 @@
                     },
                     {
                       "type": "text",
-                      "id": "a4f6V",
+                      "id": "DFdj2",
                       "name": "txt-· 页面名称：资料上",
                       "fill": "#555555",
                       "content": "· 页面名称：资料上传页（旅游资料上传页）；路径建议 /admin/materials/upload。",
@@ -986,7 +987,7 @@
                     },
                     {
                       "type": "text",
-                      "id": "f0okg",
+                      "id": "F5xld",
                       "name": "txt-· 表单字段：资料分",
                       "fill": "#555555",
                       "content": "· 表单字段：资料分类（必填，五类固定）、资料名称（必填）、资料说明（选填）、上传文件（必填，Markdown 为主，PDF 可选）。",
@@ -998,7 +999,7 @@
                     },
                     {
                       "type": "text",
-                      "id": "vA8dU",
+                      "id": "nRV45",
                       "name": "txt-· [提交]：提交后",
                       "fill": "#555555",
                       "content": "· [提交]：提交后创建资料并投递解析任务，解析状态流转 待解析 → 解析中 → 解析完成 / 解析失败（import_job 任务状态）。",
@@ -1010,7 +1011,7 @@
                     },
                     {
                       "type": "text",
-                      "id": "nAd2V",
+                      "id": "T6mEs",
                       "name": "txt-· [取消] → 返",
                       "fill": "#555555",
                       "content": "· [取消] → 返回资料列表页。",
@@ -1022,7 +1023,7 @@
                     },
                     {
                       "type": "text",
-                      "id": "WU4qg",
+                      "id": "bOnGv",
                       "name": "txt-· 重新上传同一资料",
                       "fill": "#555555",
                       "content": "· 重新上传同一资料：生成新版本（v1 → v2 递增）；旧版本已发布知识单元自动下架（保留记录），新解析出的知识单元为“待发布”。",
@@ -1034,7 +1035,7 @@
                     },
                     {
                       "type": "text",
-                      "id": "jOl3f",
+                      "id": "VBYIu",
                       "name": "txt-· 本页不提供资料编",
                       "fill": "#555555",
                       "content": "· 本页不提供资料编辑、删除、替换入口；解析失败通过重新上传触发重新解析。",
@@ -1050,7 +1051,7 @@
             },
             {
               "type": "frame",
-              "id": "MTorf",
+              "id": "ZLwwl",
               "name": "底部流程与跳转说明",
               "width": "fill_container",
               "padding": [
@@ -1067,7 +1068,7 @@
               "children": [
                 {
                   "type": "text",
-                  "id": "cHycT",
+                  "id": "e41EN",
                   "name": "txt-跳转：资料上传页 →",
                   "fill": "#555555",
                   "content": "跳转：资料上传页 →[提交] 创建资料并投递解析任务（待解析，import_job 待执行）；→[查看资料详情] 资料详情页；→[取消]/[返回资料列表] 资料列表页。",

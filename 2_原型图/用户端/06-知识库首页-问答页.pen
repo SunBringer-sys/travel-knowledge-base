@@ -3,7 +3,7 @@
   "children": [
     {
       "type": "frame",
-      "id": "mFc1G",
+      "id": "jw0Yq",
       "name": "知识库首页-问答页",
       "layout": "vertical",
       "width": 1280,
@@ -13,7 +13,7 @@
       "children": [
         {
           "type": "frame",
-          "id": "ev1FB",
+          "id": "KRbJL",
           "name": "顶部导航",
           "width": "fill_container",
           "padding": [
@@ -33,7 +33,7 @@
           "children": [
             {
               "type": "text",
-              "id": "LHXXg",
+              "id": "Uob0Q",
               "name": "txt-旅游知识库",
               "fill": "#222222",
               "content": "旅游知识库",
@@ -43,7 +43,7 @@
             },
             {
               "type": "text",
-              "id": "H3hBh",
+              "id": "sfcBt",
               "name": "txt-单轮问答 ｜ 无需登",
               "fill": "#777777",
               "content": "单轮问答 ｜ 无需登录 ｜ 依据已发布资料作答并展示引用来源",
@@ -55,7 +55,7 @@
         },
         {
           "type": "frame",
-          "id": "vAqqF",
+          "id": "kDKj3",
           "name": "页面主体",
           "layout": "vertical",
           "width": "fill_container",
@@ -68,7 +68,7 @@
           "children": [
             {
               "type": "frame",
-              "id": "Tplen",
+              "id": "jleyZ",
               "name": "提问入口区",
               "layout": "vertical",
               "width": "fill_container",
@@ -88,7 +88,7 @@
               "children": [
                 {
                   "type": "text",
-                  "id": "UtrAk",
+                  "id": "Ap7h4",
                   "name": "txt-向旅游知识库提问",
                   "fill": "#222222",
                   "content": "向旅游知识库提问",
@@ -101,7 +101,7 @@
                 },
                 {
                   "type": "text",
-                  "id": "yBPh4",
+                  "id": "TA6Kv",
                   "name": "txt-覆盖交通、景点、线路",
                   "fill": "#666666",
                   "content": "覆盖交通、景点、线路、美食、酒店五类已发布旅游资料；回答会展示引用来源，资料不足会明确提示。",
@@ -114,7 +114,7 @@
                 },
                 {
                   "type": "frame",
-                  "id": "Tb5aQ",
+                  "id": "FrPGa",
                   "name": "提问输入行",
                   "gap": 10,
                   "justifyContent": "center",
@@ -122,7 +122,7 @@
                   "children": [
                     {
                       "type": "frame",
-                      "id": "CtKKo",
+                      "id": "PNPrj",
                       "name": "问题输入框",
                       "width": 620,
                       "height": 44,
@@ -141,7 +141,7 @@
                       "children": [
                         {
                           "type": "text",
-                          "id": "AzpYi",
+                          "id": "mWXJ3",
                           "name": "txt-请输入你的旅游问题，",
                           "fill": "#888888",
                           "content": "请输入你的旅游问题，例如：浦东机场怎么去外滩？",
@@ -155,7 +155,7 @@
                     },
                     {
                       "type": "frame",
-                      "id": "djVVP",
+                      "id": "ypck9",
                       "name": "按钮-提交问题",
                       "padding": [
                         8,
@@ -173,7 +173,7 @@
                       "children": [
                         {
                           "type": "text",
-                          "id": "isVIf",
+                          "id": "J2J25",
                           "name": "txt-提交问题",
                           "fill": "#222222",
                           "content": "提交问题",
@@ -187,7 +187,7 @@
                 },
                 {
                   "type": "text",
-                  "id": "dfhOw",
+                  "id": "nhbGl",
                   "name": "txt-每次提问为独立的单轮",
                   "fill": "#777777",
                   "content": "每次提问为独立的单轮问答，不保留历史会话；无需注册登录。",
@@ -202,7 +202,7 @@
             },
             {
               "type": "frame",
-              "id": "xRNHp",
+              "id": "X8Muj",
               "name": "五类知识范围说明区",
               "layout": "vertical",
               "width": "fill_container",
@@ -221,14 +221,14 @@
               "children": [
                 {
                   "type": "frame",
-                  "id": "Er2vF",
+                  "id": "lWRzR",
                   "name": "标题-知识范围（五类固定，无子分类）",
                   "gap": 10,
                   "alignItems": "center",
                   "children": [
                     {
                       "type": "text",
-                      "id": "uzymt",
+                      "id": "woD8c",
                       "name": "txt-知识范围（五类固定，",
                       "fill": "#222222",
                       "content": "知识范围（五类固定，无子分类）",
@@ -240,14 +240,14 @@
                 },
                 {
                   "type": "frame",
-                  "id": "fSkBj",
+                  "id": "i3gHt",
                   "name": "五类范围卡片",
                   "width": "fill_container",
                   "gap": 10,
                   "children": [
                     {
                       "type": "frame",
-                      "id": "OHYVy",
+                      "id": "ykTQI",
                       "name": "范围-交通",
                       "layout": "vertical",
                       "width": "fill_container",
@@ -266,7 +266,7 @@
                       "children": [
                         {
                           "type": "frame",
-                          "id": "Dg62F",
+                          "id": "Iwv7D",
                           "name": "状态-交通",
                           "padding": [
                             3,
@@ -283,7 +283,7 @@
                           "children": [
                             {
                               "type": "text",
-                              "id": "xVhd3",
+                              "id": "e2Ico",
                               "name": "txt-交通",
                               "fill": "#2F6B2F",
                               "content": "交通",
@@ -295,7 +295,7 @@
                         },
                         {
                           "type": "text",
-                          "id": "fhYwx",
+                          "id": "scHbh",
                           "name": "txt-交通方式、线路与换乘",
                           "fill": "#555555",
                           "content": "交通方式、线路与换乘说明",
@@ -309,7 +309,7 @@
                     },
                     {
                       "type": "frame",
-                      "id": "bWgcO",
+                      "id": "hX6gv",
                       "name": "范围-景点",
                       "layout": "vertical",
                       "width": "fill_container",
@@ -328,7 +328,7 @@
                       "children": [
                         {
                           "type": "frame",
-                          "id": "KZr9K",
+                          "id": "borjI",
                           "name": "状态-景点",
                           "padding": [
                             3,
@@ -345,7 +345,7 @@
                           "children": [
                             {
                               "type": "text",
-                              "id": "O9Ms6",
+                              "id": "W4ymg",
                               "name": "txt-景点",
                               "fill": "#2F6B2F",
                               "content": "景点",
@@ -357,7 +357,7 @@
                         },
                         {
                           "type": "text",
-                          "id": "UKhLF",
+                          "id": "e9dz1",
                           "name": "txt-景点介绍、开放时间与",
                           "fill": "#555555",
                           "content": "景点介绍、开放时间与游玩看点",
@@ -371,7 +371,7 @@
                     },
                     {
                       "type": "frame",
-                      "id": "VW8RY",
+                      "id": "dwItV",
                       "name": "范围-线路",
                       "layout": "vertical",
                       "width": "fill_container",
@@ -390,7 +390,7 @@
                       "children": [
                         {
                           "type": "frame",
-                          "id": "M8vh5",
+                          "id": "YY7Sb",
                           "name": "状态-线路",
                           "padding": [
                             3,
@@ -407,7 +407,7 @@
                           "children": [
                             {
                               "type": "text",
-                              "id": "NFY7z",
+                              "id": "PZkHW",
                               "name": "txt-线路",
                               "fill": "#2F6B2F",
                               "content": "线路",
@@ -419,7 +419,7 @@
                         },
                         {
                           "type": "text",
-                          "id": "DB6WU",
+                          "id": "PXR8y",
                           "name": "txt-多日游线路与行程安排",
                           "fill": "#555555",
                           "content": "多日游线路与行程安排",
@@ -433,7 +433,7 @@
                     },
                     {
                       "type": "frame",
-                      "id": "uws6V",
+                      "id": "EpCuS",
                       "name": "范围-美食",
                       "layout": "vertical",
                       "width": "fill_container",
@@ -452,7 +452,7 @@
                       "children": [
                         {
                           "type": "frame",
-                          "id": "hkv8J",
+                          "id": "s1bLG",
                           "name": "状态-美食",
                           "padding": [
                             3,
@@ -469,7 +469,7 @@
                           "children": [
                             {
                               "type": "text",
-                              "id": "ULDSZ",
+                              "id": "VXfMe",
                               "name": "txt-美食",
                               "fill": "#2F6B2F",
                               "content": "美食",
@@ -481,7 +481,7 @@
                         },
                         {
                           "type": "text",
-                          "id": "lMCdA",
+                          "id": "mTNhL",
                           "name": "txt-特色美食与推荐说明",
                           "fill": "#555555",
                           "content": "特色美食与推荐说明",
@@ -495,7 +495,7 @@
                     },
                     {
                       "type": "frame",
-                      "id": "jP1mo",
+                      "id": "mVAMb",
                       "name": "范围-酒店",
                       "layout": "vertical",
                       "width": "fill_container",
@@ -514,7 +514,7 @@
                       "children": [
                         {
                           "type": "frame",
-                          "id": "LuhZ0",
+                          "id": "X1jhy",
                           "name": "状态-酒店",
                           "padding": [
                             3,
@@ -531,7 +531,7 @@
                           "children": [
                             {
                               "type": "text",
-                              "id": "gYaHP",
+                              "id": "Oz6Mt",
                               "name": "txt-酒店",
                               "fill": "#2F6B2F",
                               "content": "酒店",
@@ -543,7 +543,7 @@
                         },
                         {
                           "type": "text",
-                          "id": "giYBP",
+                          "id": "rq4a8",
                           "name": "txt-住宿区域与酒店选择说",
                           "fill": "#555555",
                           "content": "住宿区域与酒店选择说明",
@@ -561,7 +561,7 @@
             },
             {
               "type": "frame",
-              "id": "m5BZp",
+              "id": "obnHf",
               "name": "示例问题区",
               "layout": "vertical",
               "width": "fill_container",
@@ -580,14 +580,14 @@
               "children": [
                 {
                   "type": "frame",
-                  "id": "ZOYKD",
+                  "id": "eqSgT",
                   "name": "标题-示例问题",
                   "gap": 10,
                   "alignItems": "center",
                   "children": [
                     {
                       "type": "text",
-                      "id": "ZVqAs",
+                      "id": "r9ckY",
                       "name": "txt-示例问题",
                       "fill": "#222222",
                       "content": "示例问题",
@@ -597,7 +597,7 @@
                     },
                     {
                       "type": "text",
-                      "id": "M86Lb",
+                      "id": "lox8z",
                       "name": "txt-前端静态配置；点击示",
                       "fill": "#777777",
                       "content": "前端静态配置；点击示例问题可填入输入框并提交。",
@@ -609,14 +609,14 @@
                 },
                 {
                   "type": "frame",
-                  "id": "PKM6s",
+                  "id": "qtXtT",
                   "name": "示例行1",
                   "gap": 8,
                   "alignItems": "center",
                   "children": [
                     {
                       "type": "frame",
-                      "id": "EZj6I",
+                      "id": "E2Tjr",
                       "name": "状态-浦东机场到市区有哪些交通方式？",
                       "padding": [
                         3,
@@ -633,7 +633,7 @@
                       "children": [
                         {
                           "type": "text",
-                          "id": "q6Am2",
+                          "id": "UCyMz",
                           "name": "txt-浦东机场到市区有哪些",
                           "fill": "#555555",
                           "content": "浦东机场到市区有哪些交通方式？",
@@ -645,7 +645,7 @@
                     },
                     {
                       "type": "frame",
-                      "id": "VYr8D",
+                      "id": "tYBTP",
                       "name": "状态-西湖的开放时间和游玩看点是什么？",
                       "padding": [
                         3,
@@ -662,7 +662,7 @@
                       "children": [
                         {
                           "type": "text",
-                          "id": "OostQ",
+                          "id": "ornbj",
                           "name": "txt-西湖的开放时间和游玩",
                           "fill": "#555555",
                           "content": "西湖的开放时间和游玩看点是什么？",
@@ -674,7 +674,7 @@
                     },
                     {
                       "type": "frame",
-                      "id": "FK02g",
+                      "id": "RtKbf",
                       "name": "状态-成都三日游线路怎么安排？",
                       "padding": [
                         3,
@@ -691,7 +691,7 @@
                       "children": [
                         {
                           "type": "text",
-                          "id": "fU8FC",
+                          "id": "PxtWM",
                           "name": "txt-成都三日游线路怎么安",
                           "fill": "#555555",
                           "content": "成都三日游线路怎么安排？",
@@ -705,14 +705,14 @@
                 },
                 {
                   "type": "frame",
-                  "id": "LQ7VO",
+                  "id": "PWLO4",
                   "name": "示例行2",
                   "gap": 8,
                   "alignItems": "center",
                   "children": [
                     {
                       "type": "frame",
-                      "id": "EfKmC",
+                      "id": "j5kb7",
                       "name": "状态-成都有哪些特色美食？",
                       "padding": [
                         3,
@@ -729,7 +729,7 @@
                       "children": [
                         {
                           "type": "text",
-                          "id": "VeX9J",
+                          "id": "ZVLOH",
                           "name": "txt-成都有哪些特色美食？",
                           "fill": "#555555",
                           "content": "成都有哪些特色美食？",
@@ -741,7 +741,7 @@
                     },
                     {
                       "type": "frame",
-                      "id": "W5aJa",
+                      "id": "KQalY",
                       "name": "状态-西湖周边酒店怎么选？",
                       "padding": [
                         3,
@@ -758,7 +758,7 @@
                       "children": [
                         {
                           "type": "text",
-                          "id": "gvehE",
+                          "id": "ZGZcD",
                           "name": "txt-西湖周边酒店怎么选？",
                           "fill": "#555555",
                           "content": "西湖周边酒店怎么选？",
@@ -774,7 +774,7 @@
             },
             {
               "type": "frame",
-              "id": "SyZoj",
+              "id": "XtsOi",
               "name": "回答边界提示",
               "layout": "vertical",
               "width": "fill_container",
@@ -793,7 +793,7 @@
               "children": [
                 {
                   "type": "text",
-                  "id": "iphDJ",
+                  "id": "ol1ho",
                   "name": "txt-回答边界",
                   "fill": "#333333",
                   "content": "回答边界",
@@ -803,7 +803,7 @@
                 },
                 {
                   "type": "text",
-                  "id": "ZwyYE",
+                  "id": "pOunY",
                   "name": "txt-仅依据知识库已发布资",
                   "fill": "#555555",
                   "content": "仅依据知识库已发布资料作答，不编造资料中不存在的事实、数字、政策与结论。知识库不包含实时票价、实时余票、预订下单、地图导航等信息。",
@@ -817,7 +817,7 @@
             },
             {
               "type": "frame",
-              "id": "skF6I",
+              "id": "b2fSw",
               "name": "页面标注（评审说明，非界面元素）",
               "layout": "vertical",
               "width": "fill_container",
@@ -836,7 +836,7 @@
               "children": [
                 {
                   "type": "text",
-                  "id": "aiL94",
+                  "id": "wpRif",
                   "name": "txt-页面标注（评审说明，",
                   "fill": "#333333",
                   "content": "页面标注（评审说明，非界面元素）",
@@ -846,7 +846,7 @@
                 },
                 {
                   "type": "text",
-                  "id": "qnj2I",
+                  "id": "Q2iEV",
                   "name": "txt-· 页面名称：知识库",
                   "fill": "#555555",
                   "content": "· 页面名称：知识库首页 / 问答页（提问入口）；用户端页面，无需登录。",
@@ -858,7 +858,7 @@
                 },
                 {
                   "type": "text",
-                  "id": "tTucB",
+                  "id": "im2WH",
                   "name": "txt-· 区块：问题输入框",
                   "fill": "#555555",
                   "content": "· 区块：问题输入框、提交按钮、五类知识范围说明、示例问题、回答边界提示。",
@@ -870,7 +870,7 @@
                 },
                 {
                   "type": "text",
-                  "id": "fjSpv",
+                  "id": "cFgj8",
                   "name": "txt-· [提交问题] 或",
                   "fill": "#555555",
                   "content": "· [提交问题] 或点击示例问题 → 智能问答页（结果页），发起单轮提问。",
@@ -882,7 +882,7 @@
                 },
                 {
                   "type": "text",
-                  "id": "KMwMG",
+                  "id": "xEJ55",
                   "name": "txt-· 首页仅展示已发布",
                   "fill": "#555555",
                   "content": "· 首页仅展示已发布知识支持的范围说明；示例问题需与当前已发布知识内容相符。",
@@ -894,7 +894,7 @@
                 },
                 {
                   "type": "text",
-                  "id": "BLMsP",
+                  "id": "jKcAb",
                   "name": "txt-· 不提供历史会话、",
                   "fill": "#555555",
                   "content": "· 不提供历史会话、个人中心、登录入口。",
