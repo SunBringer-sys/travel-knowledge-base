@@ -718,16 +718,26 @@ def test_vector_store_schema_filter_and_upsert_delete():
     store = MilvusVectorStore(uri="http://x:19530", collection="travel_kb_chunks", dense_dim=1024,
                               collection_obj=fake_coll)
     assert store.collection_name == "travel_kb_chunks" and store.dense_dim == 1024
-    # upsert：先删后插（幂等覆盖）
+    # upsert：先删后插（幂等覆盖）；pymilvus ORM 要求列式（12 个等长列表，每列一个字段）
     store.upsert([_sample_row()])
     assert fake_coll.delete_calls == [["chk_1"]]
-    payload = fake_coll.upsert_calls[0][0]
-    # 字段顺序 = ROW_FIELDS + dense + sparse
-    assert len(payload) == len(ROW_FIELDS) + 2
-    assert payload[0] == "chk_1" and payload[6] == ["public"] and payload[7] is True
-    assert payload[10] == [0.1, 0.2, 0.3] and payload[11] == {"浦东": 0.5}
+    payload = fake_coll.upsert_calls[0]
+    # 列式：12 列（ROW_FIELDS 10 列 + dense + sparse），每列长度 == 行数（单行时为 1）
+    assert isinstance(payload, list) and len(payload) == len(ROW_FIELDS) + 2 == 12
+    assert all(isinstance(col, list) and len(col) == 1 for col in payload)
+    # 列顺序 = ROW_FIELDS + dense + sparse，单行时每列是长度为 1 的列表
+    assert payload[0] == ["chk_1"] and payload[6] == [["public"]] and payload[7] == [True]
+    assert payload[10] == [[0.1, 0.2, 0.3]] and payload[11] == [{"浦东": 0.5}]
     store.upsert([])  # 空列表不调用
     assert len(fake_coll.upsert_calls) == 1
+    # 多行用例：两行数据 upsert → 每列长度 == 2，chunk_id/dense/sparse 列按行对应
+    row2 = dict(_sample_row(), chunk_id="chk_2", dense=[0.4, 0.5, 0.6], sparse={"外滩": 0.7})
+    store.upsert([_sample_row(), row2])
+    multi = fake_coll.upsert_calls[-1]
+    assert len(multi) == 12 and all(isinstance(col, list) and len(col) == 2 for col in multi)
+    assert multi[0] == ["chk_1", "chk_2"]
+    assert multi[10] == [[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]]
+    assert multi[11] == [{"浦东": 0.5}, {"外滩": 0.7}]
     # 删除
     store.delete_by_chunk_id("chk_1")
     assert fake_coll.delete_calls[-1] == ["chk_1"]

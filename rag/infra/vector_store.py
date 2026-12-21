@@ -211,7 +211,8 @@ class MilvusVectorStore:
     def upsert(self, rows: list[dict]) -> None:
         """按 chunk_id 覆盖写入（幂等）；rows 每项须含 ROW_FIELDS 与 dense/sparse。
 
-        upsert 语义通过“先按主键删除再插入”实现（Milvus 2.x 兼容写法）。
+        upsert 语义通过“先按主键删除再插入”实现（Milvus 2.x 兼容写法）；
+        入参为按行字典列表，调用 `coll.upsert` 前转为列式（12 个等长列表，每列对应一个 schema 字段）。
         """
         if not rows:
             return
@@ -240,7 +241,13 @@ class MilvusVectorStore:
             except Exception:
                 # 删除不存在的主键在部分版本会报错，忽略后继续插入
                 pass
-            coll.upsert(payload)
+            # pymilvus ORM 的 Collection.upsert(data) 要求**列式**（每个字段一个列表，共 12 个列表且等长），
+            # 不是按行字典/列表的列表；此处把按行构造的 payload 转置为列式：
+            # 列顺序与 schema 字段顺序一致 = ROW_FIELDS（10 列）+ dense + sparse（共 12 列），
+            # 每列为长度等于行数的 Python list（真实 Milvus 2.5.5 按行传会报
+            # “The data doesn't match with schema fields, expect 12 list, got 1”）。
+            columns = [[row[i] for row in payload] for i in range(len(payload[0]))]
+            coll.upsert(columns)
             try:
                 coll.flush()
             except Exception:
