@@ -424,6 +424,16 @@ def test_main_api_role_config_error_exits_nonzero(tmp_path, capsys, monkeypatch)
     # 用 monkeypatch 清空环境中的密钥类变量（用例结束后自动恢复），确保校验失败
     for env_key in ("MINIO_ACCESS_KEY", "MINIO_SECRET_KEY", "LLM_API_KEY", "MONGODB_URI", "MILVUS_URI"):
         monkeypatch.delenv(env_key, raising=False)
+    # 单测隔离仓库根 .env，避免本机真实配置影响“缺密钥启动失败”用例
+    # （rag/main.py 通过 from rag.infra.config import load_settings 引入，替换 main_mod.load_settings 生效）
+    from rag.infra import config as config_mod
+
+    _real_load = config_mod.load_settings
+    monkeypatch.setattr(
+        main_mod,
+        "load_settings",
+        lambda config_path=None: _real_load(config_path=config_path, env_path=str(tmp_path / "no.env")),
+    )
     code = main_mod.main(["api", "--config", str(cfg)])
     out = capsys.readouterr()
     assert code != 0
