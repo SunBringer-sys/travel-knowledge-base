@@ -1,0 +1,1162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>旅游知识库 · 管理端</title>
+<!--
+  管理端单页（模块 1 资料管理 01～03 + 模块 2 知识单元管理 04～05）
+  原生 HTML/CSS/JS 同页内联、无构建依赖；由 API 进程静态托管（GET /admin.html）。
+  hash 路由：
+    #materials                  01 旅游资料列表（默认）
+    #upload                     02 资料上传（新建）
+    #reupload/{material_id}     02 资料上传（重新上传生成新版本）
+    #material/{material_id}     03 资料详情
+    #units[?source_material_id=] 04 知识单元列表（模块 2）
+    #unit/{unit_id}             05 知识单元详情（模块 2）
+  约定：仅调用 /api/materials、/api/units（模块 2）与 /api/meta/categories；
+  不提供资料删除/替换/编辑与知识单元新增/编辑/删除入口。
+-->
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #F5F5F5;
+    color: #222222;
+    font-family: "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", Arial, sans-serif;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  /* 顶部栏 */
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 20px;
+    background: #FFFFFF;
+    border-bottom: 1px solid #D9D9D9;
+  }
+  .topbar .brand { font-size: 18px; font-weight: 600; }
+  .topbar .desc { font-size: 12px; color: #777777; }
+  /* 外壳：左侧菜单 + 右侧主区 */
+  .shell { display: flex; min-height: calc(100vh - 46px); }
+  .sidebar {
+    width: 180px;
+    flex-shrink: 0;
+    padding: 12px 0;
+    background: #FFFFFF;
+    border-right: 1px solid #D9D9D9;
+  }
+  .nav-item {
+    display: block;
+    padding: 9px 20px;
+    color: #333333;
+    text-decoration: none;
+    border-left: 3px solid transparent;
+  }
+  .nav-item:hover { background: #F0F5FF; }
+  .nav-item.active { color: #2F6FDE; background: #F0F5FF; border-left-color: #2F6FDE; font-weight: 600; }
+  .main { flex: 1; padding: 14px 20px 40px; min-width: 0; }
+  /* 视图显隐：默认隐藏，当前视图加 .active 显示 */
+  .view { display: none; }
+  .view.active { display: block; }
+  /* 卡片与区头 */
+  .card {
+    background: #FFFFFF;
+    border: 1px solid #D9D9D9;
+    border-radius: 4px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+  }
+  .filter-card { background: #FAFAFA; }
+  .card-title { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+  .card-title h2 { margin: 0; font-size: 15px; font-weight: 600; }
+  .card-title .sub { font-size: 12px; color: #777777; font-weight: 400; }
+  .page-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+  .page-head h1 { margin: 0; font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .head-actions { display: flex; gap: 8px; align-items: center; }
+  /* 表单控件 */
+  input[type="text"], input[type="date"], select, textarea {
+    height: 32px;
+    padding: 0 8px;
+    font-size: 13px;
+    border: 1px solid #BDBDBD;
+    border-radius: 3px;
+    background: #FFFFFF;
+    color: #222222;
+    outline: none;
+  }
+  textarea { height: 70px; padding: 6px 8px; resize: vertical; width: 100%; }
+  input:focus, select:focus, textarea:focus { border-color: #2F6FDE; }
+  .filter-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .filter-row label { display: flex; align-items: center; gap: 6px; color: #555555; }
+  .btn {
+    height: 32px;
+    padding: 0 14px;
+    font-size: 13px;
+    border: 1px solid #BDBDBD;
+    border-radius: 3px;
+    background: #FFFFFF;
+    color: #333333;
+    cursor: pointer;
+  }
+  .btn:hover { border-color: #2F6FDE; color: #2F6FDE; }
+  .btn.primary { background: #2F6FDE; border-color: #2F6FDE; color: #FFFFFF; }
+  .btn.primary:hover { background: #255CC0; color: #FFFFFF; }
+  .btn.danger { border-color: #D9534F; color: #D9534F; }
+  .btn.small { height: 26px; padding: 0 8px; font-size: 12px; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .link { color: #2F6FDE; text-decoration: none; cursor: pointer; }
+  .link:hover { text-decoration: underline; }
+  /* 表格 */
+  table.grid { width: 100%; border-collapse: collapse; }
+  table.grid th, table.grid td {
+    padding: 8px 8px;
+    border-bottom: 1px solid #E6E6E6;
+    text-align: left;
+    vertical-align: top;
+  }
+  table.grid th { background: #FAFAFA; color: #555555; font-weight: 600; white-space: nowrap; }
+  .table-wrap { overflow-x: auto; }
+  /* 状态标签：仅既有状态枚举值使用 */
+  .tag {
+    display: inline-block;
+    padding: 1px 8px;
+    font-size: 12px;
+    border-radius: 10px;
+    border: 1px solid #CCCCCC;
+    background: #F5F5F5;
+    color: #555555;
+    white-space: nowrap;
+  }
+  .tag.ok { color: #1E7B34; background: #E8F5EC; border-color: #B7DFC2; }
+  .tag.wait { color: #9A6B00; background: #FFF4D6; border-color: #E8CF8A; }
+  .tag.err { color: #B0261C; background: #FDECEA; border-color: #F2B8B3; }
+  .tag.off { color: #666666; background: #EEEEEE; border-color: #CCCCCC; }
+  .muted { color: #777777; font-size: 12px; }
+  .err-text { color: #B0261C; font-size: 12px; }
+  .state-box { padding: 22px 12px; text-align: center; color: #777777; }
+  .state-box .actions { margin-top: 8px; }
+  /* 分页 */
+  .pager { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; flex-wrap: wrap; gap: 8px; }
+  .pager .pages { display: flex; gap: 6px; align-items: center; }
+  /* 详情键值网格 */
+  .kv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 20px; }
+  .kv { display: flex; gap: 8px; }
+  .kv .k { width: 96px; flex-shrink: 0; color: #777777; }
+  .kv .v { color: #222222; word-break: break-all; }
+  /* 上传表单 */
+  .form-row { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
+  .form-row .label { width: 90px; flex-shrink: 0; padding-top: 6px; color: #333333; }
+  .form-row .control { flex: 1; min-width: 0; }
+  .radio-group { display: flex; gap: 12px; flex-wrap: wrap; padding-top: 6px; }
+  .radio-group label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+  .file-box {
+    padding: 14px;
+    border: 1px dashed #BDBDBD;
+    border-radius: 4px;
+    background: #FAFAFA;
+  }
+  .form-msg { min-height: 20px; margin-top: 6px; }
+  .success-box { padding: 14px; border: 1px solid #B7DFC2; background: #F2FBF5; border-radius: 4px; }
+  .success-box .title { font-weight: 600; color: #1E7B34; margin-bottom: 6px; }
+  .inline-tip { font-size: 12px; color: #777777; }
+  .toast {
+    position: fixed;
+    right: 20px;
+    top: 56px;
+    padding: 8px 14px;
+    background: #333333;
+    color: #FFFFFF;
+    border-radius: 4px;
+    font-size: 13px;
+    display: none;
+    z-index: 50;
+  }
+</style>
+</head>
+<body>
+  <!-- 顶部栏 -->
+  <header class="topbar">
+    <div class="brand">旅游知识库 · 管理端</div>
+    <div class="desc">资料管理（模块 1）与知识单元管理（模块 2）</div>
+  </header>
+
+  <div class="shell">
+    <!-- 左侧菜单：资料管理 → #materials；知识单元 → #units（模块 2 接上） -->
+    <nav class="sidebar" aria-label="左侧菜单">
+      <a class="nav-item" data-nav="materials" href="#materials">资料管理</a>
+      <a class="nav-item" data-nav="units" href="#units">知识单元</a>
+    </nav>
+
+    <main class="main">
+      <!-- ================= 模块 1 视图：01 旅游资料列表页 ================= -->
+      <section class="view" data-view="materials" data-module="1">
+        <div class="page-head">
+          <h1>旅游资料列表</h1>
+          <!-- 页头唯一 [+ 上传资料] 入口 -->
+          <div class="head-actions">
+            <button class="btn primary" id="btn-open-upload" type="button">+ 上传资料</button>
+          </div>
+        </div>
+
+        <!-- 筛选区 -->
+        <div class="card filter-card">
+          <div class="card-title">
+            <h2>资料检索 <span class="sub">按资料名、分类、解析状态、更新时间区间筛选</span></h2>
+          </div>
+          <div class="filter-row">
+            <label>资料名称：<input id="f-name" type="text" placeholder="请输入资料名称" maxlength="100"></label>
+            <label>分类：<select id="f-category"></select></label>
+            <label>解析状态：<select id="f-status">
+              <option value="">全部状态</option>
+              <option value="待解析">待解析</option>
+              <option value="解析中">解析中</option>
+              <option value="解析完成">解析完成</option>
+              <option value="解析失败">解析失败</option>
+            </select></label>
+            <label>更新时间：<input id="f-from" type="date"> ~ <input id="f-to" type="date"></label>
+            <button class="btn primary" id="btn-query" type="button">查询</button>
+            <button class="btn" id="btn-reset" type="button">重置</button>
+          </div>
+          <div class="inline-tip" style="margin-top:8px;">分类固定五类（无子分类）：交通 / 景点 / 线路 / 美食 / 酒店；资料不提供删除、替换、编辑。</div>
+        </div>
+
+        <!-- 列表区 -->
+        <div class="card">
+          <div class="card-title">
+            <h2>旅游资料列表 <span class="sub" id="list-summary"></span></h2>
+            <div><button class="btn small" id="btn-list-refresh" type="button" style="display:none;">刷新</button></div>
+          </div>
+          <div class="table-wrap">
+            <table class="grid">
+              <thead>
+                <tr>
+                  <th>资料名称</th><th>分类</th><th>格式</th><th>大小</th><th>版本</th>
+                  <th>解析状态</th><th>更新时间</th><th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="material-tbody"></tbody>
+            </table>
+          </div>
+          <!-- 列表状态位（加载/空/错误） -->
+          <div id="list-state"></div>
+          <!-- 分页区 -->
+          <div class="pager" id="list-pager" style="display:none;">
+            <div class="muted" id="pager-total"></div>
+            <div class="pages">
+              <button class="btn small" id="btn-prev" type="button">上一页</button>
+              <span class="muted" id="pager-page"></span>
+              <button class="btn small" id="btn-next" type="button">下一页</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 模块 1 视图：02 资料上传页 ================= -->
+      <section class="view" data-view="upload" data-module="1">
+        <div class="page-head">
+          <h1 id="upload-title">资料上传</h1>
+          <div class="head-actions">
+            <button class="btn" id="btn-upload-back" type="button">← 返回资料列表</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <!-- 表单区（新建 / 重新上传共用；reupload 时隐藏分类与名称，改为只读展示） -->
+          <div id="upload-form-area">
+            <div class="card-title">
+              <h2 id="upload-form-title">上传旅游资料 <span class="sub">带 * 为必填项；资料格式以 Markdown 为主，PDF 可选。</span></h2>
+            </div>
+            <!-- 重新上传时只读展示原资料名称与分类 -->
+            <div id="reupload-info" style="display:none; margin-bottom:10px;">
+              <div class="kv"><span class="k">原资料名称</span><span class="v" id="ru-title"></span></div>
+              <div class="kv"><span class="k">原资料分类</span><span class="v" id="ru-category"></span></div>
+              <div class="kv"><span class="k">当前版本</span><span class="v" id="ru-version"></span></div>
+              <div class="inline-tip" style="margin-top:4px;">重新上传将生成新版本（版本号递增），旧版本记录保留；重新上传不允许修改资料名称、分类与说明。</div>
+            </div>
+            <!-- 新建上传：分类单选五类 -->
+            <div class="form-row" id="row-category">
+              <div class="label">资料分类 *</div>
+              <div class="control">
+                <div class="radio-group" id="category-radios"></div>
+                <div class="inline-tip">每次上传只能选择一个分类；分类固定五类，不设子分类。</div>
+              </div>
+            </div>
+            <!-- 新建上传：资料名称 -->
+            <div class="form-row" id="row-title">
+              <div class="label">资料名称 *</div>
+              <div class="control"><input id="upload-title-input" type="text" maxlength="100" style="width:420px;max-width:100%;" placeholder="请输入资料名称（如：上海交通指南）"></div>
+            </div>
+            <!-- 新建上传：资料说明 -->
+            <div class="form-row" id="row-desc">
+              <div class="label">资料说明</div>
+              <div class="control"><textarea id="upload-desc-input" maxlength="500" placeholder="选填：补充资料内容说明"></textarea></div>
+            </div>
+            <!-- 上传文件 -->
+            <div class="form-row">
+              <div class="label">上传文件 *</div>
+              <div class="control">
+                <div class="file-box">
+                  <input id="upload-file-input" type="file" accept=".md,.pdf">
+                  <div class="inline-tip" style="margin-top:6px;">支持 .md（Markdown 为主）；.pdf（PDF 可选，默认关闭解析开关）</div>
+                  <div class="inline-tip" id="upload-file-name" style="margin-top:4px;">已选择文件：未选择文件</div>
+                </div>
+              </div>
+            </div>
+            <div class="inline-tip">资料上传后自动进入解析流程（在后台进行）；管理端不提供资料删除、替换、编辑入口。</div>
+            <div class="form-msg" id="upload-msg"></div>
+            <div class="form-row" style="margin-bottom:0;">
+              <div class="label"></div>
+              <div class="control" style="display:flex; gap:10px;">
+                <button class="btn primary" id="btn-upload-submit" type="button">提交</button>
+                <button class="btn" id="btn-upload-cancel" type="button">取消</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 上传成功提示区 -->
+          <div id="upload-success" class="success-box" style="display:none;">
+            <div class="title">上传成功 → 已创建解析任务</div>
+            <div class="kv"><span class="k">资料ID</span><span class="v" id="us-material-id"></span></div>
+            <div class="kv"><span class="k">版本</span><span class="v" id="us-version"></span></div>
+            <div class="kv"><span class="k">解析状态</span><span class="v" id="us-status"></span></div>
+            <div class="kv"><span class="k">解析任务</span><span class="v" id="us-job"></span></div>
+            <div style="margin-top:10px; display:flex; gap:8px;">
+              <button class="btn primary" id="btn-us-detail" type="button">查看资料详情</button>
+              <button class="btn" id="btn-us-list" type="button">返回资料列表</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 模块 1 视图：03 资料详情页 ================= -->
+      <section class="view" data-view="material-detail" data-module="1">
+        <div class="page-head">
+          <h1><span id="md-title">资料详情</span> <span id="md-status-tag"></span></h1>
+          <!-- 页头只有一套操作：返回列表 + 重新上传（生成新版本） -->
+          <div class="head-actions">
+            <button class="btn" id="btn-md-back" type="button">← 返回资料列表</button>
+            <button class="btn primary" id="btn-md-reupload" type="button">重新上传（生成新版本）</button>
+          </div>
+        </div>
+
+        <!-- 加载/错误状态位 -->
+        <div class="card" id="md-state-card" style="display:none;">
+          <div class="state-box" id="md-state-box"></div>
+        </div>
+
+        <div id="md-content">
+          <!-- 资料基本信息区 -->
+          <div class="card">
+            <div class="card-title"><h2>基本信息 <span class="sub">字段来自 TravelMaterial；版本记录保留不删。</span></h2></div>
+            <div class="kv-grid" id="md-basic"></div>
+          </div>
+
+          <!-- 解析任务区（import_job 状态） -->
+          <div class="card" style="background:#FAFAFA;">
+            <div class="card-title">
+              <h2>解析任务状态 <span class="sub">来自 import_job 任务状态：待执行 / 执行中 / 成功 / 失败；不新增状态枚举。</span></h2>
+              <button class="btn small" id="btn-md-refresh" type="button" style="display:none;">刷新</button>
+            </div>
+            <div id="md-job"></div>
+          </div>
+
+          <!-- 解析结果区：知识单元列表（只读） -->
+          <div class="card">
+            <div class="card-title">
+              <h2>解析结果：知识单元列表 <span class="sub" id="md-unit-summary"></span></h2>
+            </div>
+            <div class="table-wrap">
+              <table class="grid">
+                <thead>
+                  <tr><th>编号</th><th>标题</th><th>分类</th><th>发布状态</th><th>更新时间</th><th>chunk_id</th><th>操作</th></tr>
+                </thead>
+                <tbody id="md-units-tbody"></tbody>
+              </table>
+            </div>
+            <div id="md-units-empty" class="state-box" style="display:none;">暂无知识单元</div>
+            <div style="text-align:right; margin-top:10px;">
+              <button class="btn" id="btn-md-all-units" type="button">查看全部知识单元 →</button>
+            </div>
+            <div class="inline-tip">知识单元状态枚举仅：待发布 / 已发布 / 已下架；发布与下架在知识单元列表/详情中操作。</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 模块 2 视图插入点（04～05 由模块 2 追加） ================= -->
+
+      <!-- 预留占位视图：模块 2 未接入时 #units / #unit/ 路由显示此提示（不报错） -->
+      <section class="view" data-view="placeholder" data-module="0">
+        <div class="card"><div class="state-box">该功能页面尚未接入，请使用左侧菜单切换到已开放的功能。</div></div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+/*
+ * 管理端公共核心（模块 1 提供外壳；模块 2 在下方追加脚本，复用 window.TravelAdmin）
+ * 约定：
+ *   - 统一响应 {code, message, data}：code === 0 成功，否则抛出带 code/message 的错误；
+ *   - hash 路由：#materials / #upload / #reupload/{id} / #material/{id}（模块 1）；
+ *                  #units / #unit/{id}（模块 2 经 TravelAdmin.registerRoute 注册）；
+ *   - 状态标签类：ok（解析完成/已发布）、wait（待解析/解析中/待发布）、err（解析失败）、off（已下架）。
+ */
+(function () {
+  "use strict";
+
+  // 五类固定分类兜底（/api/meta/categories 失败时使用）
+  var CATEGORY_FALLBACK = [
+    { code: "transport", name: "交通", sort_order: 1 },
+    { code: "attraction", name: "景点", sort_order: 2 },
+    { code: "route", name: "线路", sort_order: 3 },
+    { code: "food", name: "美食", sort_order: 4 },
+    { code: "hotel", name: "酒店", sort_order: 5 }
+  ];
+
+  // 解析状态 → 标签样式；知识单元发布状态 → 标签样式
+  var PARSE_STATUS_CLASS = { "待解析": "wait", "解析中": "wait", "解析完成": "ok", "解析失败": "err" };
+  var PUBLISH_STATUS_CLASS = { "待发布": "wait", "已发布": "ok", "已下架": "off" };
+  // ImportJob 状态中文名（只展示既有枚举值）
+  var JOB_STATUS_CLASS = { "待执行": "wait", "执行中": "wait", "成功": "ok", "失败": "err" };
+
+  /** HTML 转义（防止接口返回文本破坏页面结构）。 */
+  function esc(value) {
+    return String(value === null || value === undefined ? "" : value)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
+  /** 时间格式化：ISO 8601 → "YYYY-MM-DD HH:mm"（空值返回 "—"）。 */
+  function fmtTime(value) {
+    if (!value) { return "—"; }
+    var s = String(value);
+    var m = s.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/);
+    if (m) { return m[1] + " " + m[2]; }
+    return s;
+  }
+
+  /** 文件大小格式化：字节 → KB / MB（空值返回 "—"）。 */
+  function fmtSize(bytes) {
+    var n = Number(bytes);
+    if (!isFinite(n) || n < 0) { return "—"; }
+    if (n < 1024) { return n + " B"; }
+    if (n < 1024 * 1024) { return (n / 1024).toFixed(1) + " KB"; }
+    return (n / (1024 * 1024)).toFixed(1) + " MB";
+  }
+
+  /** 耗时格式化：毫秒 → "x.x 秒"（空值返回 "—"）。 */
+  function fmtElapsed(ms) {
+    if (ms === null || ms === undefined || ms === "") { return "—"; }
+    var n = Number(ms);
+    if (!isFinite(n)) { return "—"; }
+    return (n / 1000).toFixed(1) + " 秒";
+  }
+
+  /** chunk_id 列表截断显示：空 → "—（空）"，有值取前 8 位 + "…"。 */
+  function fmtChunkShort(chunkId) {
+    if (!chunkId) { return "—（空）"; }
+    var s = String(chunkId);
+    return s.length > 8 ? s.slice(0, 8) + "…" : s;
+  }
+
+  /** 状态标签 HTML（class 取 ok/wait/err/off 之一）。 */
+  function tag(text, cls) {
+    return '<span class="tag ' + esc(cls || "") + '">' + esc(text) + "</span>";
+  }
+
+  /** 根据解析状态返回标签 HTML。 */
+  function parseStatusTag(status, progress) {
+    var text = String(status || "");
+    if (text === "解析中" && progress !== null && progress !== undefined && progress !== "") {
+      text = "解析中 " + progress + "%";
+    }
+    return tag(text, PARSE_STATUS_CLASS[text] || (text.indexOf("解析中") === 0 ? "wait" : ""));
+  }
+
+  /** 根据知识单元发布状态返回标签 HTML。 */
+  function publishStatusTag(status) {
+    var text = String(status || "");
+    return tag(text, PUBLISH_STATUS_CLASS[text] || "");
+  }
+
+  /** 根据 ImportJob 状态返回标签 HTML。 */
+  function jobStatusTag(status) {
+    var text = String(status || "");
+    return tag(text, JOB_STATUS_CLASS[text] || "");
+  }
+
+  // ---------------- 统一请求封装 ----------------
+  /**
+   * 发送请求并解析统一响应 {code, message, data}。
+   * 成功返回 data；非 0 抛出 Error（含 code 与中文 message）；网络异常抛出可读中文错误。
+   */
+  function apiRequest(url, options) {
+    var opts = options || {};
+    opts.headers = opts.headers || {};
+    return fetch(url, opts).then(function (resp) {
+      return resp.json().catch(function () {
+        throw new Error("服务返回内容异常，请稍后重试");
+      });
+    }, function () {
+      throw new Error("网络请求失败，请检查服务状态后重试");
+    }).then(function (body) {
+      if (!body || typeof body !== "object") {
+        throw new Error("服务返回内容异常，请稍后重试");
+      }
+      if (body.code !== 0) {
+        var err = new Error(body.message || "请求失败，请稍后重试");
+        err.code = body.code;
+        throw err;
+      }
+      return body.data;
+    });
+  }
+
+  /** GET 请求（data 为统一响应 data）。 */
+  function apiGet(url) { return apiRequest(url, { method: "GET" }); }
+
+  /** POST 请求（JSON 体或 FormData；无体时发送空对象）。 */
+  function apiPost(url, body) {
+    var opts = { method: "POST" };
+    if (body instanceof FormData) {
+      opts.body = body;
+    } else {
+      opts.headers["Content-Type"] = "application/json";
+      opts.body = JSON.stringify(body || {});
+    }
+    return apiRequest(url, opts);
+  }
+
+  // ---------------- 提示与分类 ----------------
+  var toastTimer = null;
+  /** 轻提示（顶部右侧显示 2.5 秒）。 */
+  function toast(message) {
+    var el = document.getElementById("toast");
+    if (!el) { return; }
+    el.textContent = String(message || "");
+    el.style.display = "block";
+    if (toastTimer) { window.clearTimeout(toastTimer); }
+    toastTimer = window.setTimeout(function () { el.style.display = "none"; }, 2500);
+  }
+
+  // 分类缓存（Promise），供各视图复用；失败回退五类兜底
+  var categoriesPromise = null;
+  /** 获取五类分类（[{code, name}]，按 sort_order 升序）；失败回退本地兜底。 */
+  function getCategories() {
+    if (categoriesPromise) { return categoriesPromise; }
+    categoriesPromise = apiGet("/api/meta/categories").then(function (data) {
+      var items = (data && data.items) || [];
+      if (!items.length) { return CATEGORY_FALLBACK.slice(); }
+      return items.slice().sort(function (a, b) {
+        var oa = Number(a.sort_order || 0), ob = Number(b.sort_order || 0);
+        if (oa !== ob) { return oa - ob; }
+        return String(a.code || "").localeCompare(String(b.code || ""));
+      });
+    }).catch(function () {
+      return CATEGORY_FALLBACK.slice();
+    });
+    return categoriesPromise;
+  }
+
+  /** 分类编码 → 中文名（基于 getCategories 结果；缺失时回退兜底）。 */
+  function categoryNameOf(code) {
+    var found = "";
+    CATEGORY_FALLBACK.forEach(function (c) { if (c.code === code) { found = c.name; } });
+    return getCategories().then(function (items) {
+      items.forEach(function (c) { if (c.code === code) { found = c.name || found; } });
+      return found || code || "";
+    });
+  }
+
+  // ---------------- 路由 ----------------
+  var routes = [];
+  /**
+   * 注册 hash 路由处理器。
+   * 参数：
+   *   pattern: RegExp，匹配 window.location.hash（含 # 前缀）
+   *   handler: function(matchArray) → 返回要显示的视图名（section[data-view] 的 data-view 值），或 null 表示不切换视图
+   */
+  function registerRoute(pattern, handler) {
+    routes.push({ pattern: pattern, fn: handler });
+  }
+
+  /** 显示指定视图（隐藏其他视图），并同步左侧菜单高亮。 */
+  function showView(viewName) {
+    var views = document.querySelectorAll("section.view");
+    var found = false;
+    for (var i = 0; i < views.length; i++) {
+      var v = views[i];
+      var active = v.getAttribute("data-view") === viewName;
+      if (active) { found = true; }
+      v.classList.toggle("active", active);
+    }
+    if (!found) { return; }
+    currentView = viewName;
+    // 左侧菜单高亮：资料管理（01～03）与知识单元（04～05）
+    var navKey = (viewName === "units" || viewName === "unit-detail") ? "units" : "materials";
+    var navs = document.querySelectorAll(".nav-item");
+    for (var j = 0; j < navs.length; j++) {
+      navs[j].classList.toggle("active", navs[j].getAttribute("data-nav") === navKey);
+    }
+  }
+  var currentView = "";
+
+  /** 解析当前 hash 并分派到已注册的路由处理器。 */
+  function handleRoute() {
+    var hash = window.location.hash || "#materials";
+    for (var i = 0; i < routes.length; i++) {
+      var matched = hash.match(routes[i].pattern);
+      if (matched) {
+        var viewName = routes[i].fn(matched);
+        if (viewName) { showView(viewName); }
+        return;
+      }
+    }
+    // 未匹配：模块 2 尚未接入的 #units / #unit/ 路由不报错，仅显示占位提示
+    if (/^#units(\?|$)/.test(hash) || /^#unit\//.test(hash)) {
+      showView("placeholder");
+      return;
+    }
+    // 其它未知 hash：回到默认资料列表
+    if (hash !== "#materials") {
+      window.location.hash = "#materials";
+    } else {
+      showView("materials");
+    }
+  }
+
+  // ---------------- 模块 1：01 旅游资料列表页 ----------------
+  // 列表状态：当前筛选条件、分页与加载状态
+  var listState = { page: 1, pageSize: 10, total: 0, loading: false, seq: 0 };
+
+  /** 页头 [+ 上传资料]：跳转 02 新建上传。 */
+  function goUploadNew() { window.location.hash = "#upload"; }
+
+  /** 组装资料列表查询参数（来自筛选区控件）。 */
+  function collectListFilters() {
+    return {
+      name: (document.getElementById("f-name").value || "").trim(),
+      category_code: document.getElementById("f-category").value || "",
+      parse_status: document.getElementById("f-status").value || "",
+      updated_from: document.getElementById("f-from").value || "",
+      updated_to: document.getElementById("f-to").value || ""
+    };
+  }
+
+  /** 构建资料列表查询串。 */
+  function buildMaterialQuery(filters, page, pageSize) {
+    var params = [];
+    ["name", "category_code", "parse_status", "updated_from", "updated_to"].forEach(function (k) {
+      if (filters[k]) { params.push(k + "=" + encodeURIComponent(filters[k])); }
+    });
+    params.push("page=" + encodeURIComponent(page));
+    params.push("pageSize=" + encodeURIComponent(pageSize));
+    return "/api/materials?" + params.join("&");
+  }
+
+  /** 渲染 01 列表状态位：loading（骨架文字）/ error（+[重试]）/ empty（空态）。 */
+  function renderListState(kind, message) {
+    var box = document.getElementById("list-state");
+    if (kind === "loading") {
+      box.innerHTML = '<div class="state-box">正在加载资料列表……</div>';
+    } else if (kind === "error") {
+      box.innerHTML = '<div class="state-box">' + esc(message || "资料列表加载失败") +
+        '<div class="actions"><button class="btn small" id="btn-list-retry" type="button">重试</button></div></div>';
+      var retry = document.getElementById("btn-list-retry");
+      if (retry) { retry.addEventListener("click", function () { loadMaterialList(); }); }
+    } else if (kind === "empty") {
+      box.innerHTML = '<div class="state-box">暂无符合条件的资料。可调整筛选条件后重试，或点击右上角 [+ 上传资料] 新增资料。</div>';
+    } else {
+      box.innerHTML = "";
+    }
+  }
+
+  /** 渲染 01 列表表格行与分页。 */
+  function renderMaterialList(items, total) {
+    var tbody = document.getElementById("material-tbody");
+    var hasParsing = false;
+    if (!items || !items.length) {
+      tbody.innerHTML = "";
+      renderListState("empty");
+      document.getElementById("list-pager").style.display = "none";
+      document.getElementById("list-summary").textContent = "共 0 条资料";
+      document.getElementById("btn-list-refresh").style.display = "none";
+      return;
+    }
+    renderListState("");
+    var rows = [];
+    items.forEach(function (m) {
+      var statusHtml = parseStatusTag(m.parse_status, m.parse_progress);
+      if (m.parse_status === "解析失败" && m.parse_error) {
+        // 解析失败：状态列下方补充失败原因
+        statusHtml += '<div class="err-text">失败原因：' + esc(m.parse_error) + "</div>";
+      }
+      if (m.parse_status === "解析中") { hasParsing = true; }
+      rows.push(
+        "<tr>" +
+          '<td>' + esc(m.title) + "</td>" +
+          "<td>" + esc(m.category_name || m.category_code || "") + "</td>" +
+          "<td>" + esc(m.file_format || "") + "</td>" +
+          "<td>" + esc(fmtSize(m.file_size)) + "</td>" +
+          "<td>" + esc(m.version || "") + "</td>" +
+          "<td>" + statusHtml + "</td>" +
+          "<td>" + esc(fmtTime(m.updated_at)) + "</td>" +
+          '<td><button class="btn small" data-goto-material="' + esc(m.material_id) + '" type="button">查看详情</button></td>' +
+        "</tr>"
+      );
+    });
+    tbody.innerHTML = rows.join("");
+    // 解析中可手动刷新
+    document.getElementById("btn-list-refresh").style.display = hasParsing ? "" : "none";
+    document.getElementById("list-summary").textContent = "共 " + total + " 条资料；解析状态来自 import_job 任务状态；资料不提供删除/替换/编辑。";
+
+    // 分页
+    var totalPages = Math.max(1, Math.ceil(total / listState.pageSize));
+    document.getElementById("list-pager").style.display = "";
+    document.getElementById("pager-total").textContent = "共 " + total + " 条";
+    document.getElementById("pager-page").textContent = "第 " + listState.page + " / " + totalPages + " 页";
+    document.getElementById("btn-prev").disabled = listState.page <= 1;
+    document.getElementById("btn-next").disabled = listState.page >= totalPages;
+  }
+
+  /** 加载 01 资料列表（按当前筛选条件与页码）；请求序号防过期响应覆盖。 */
+  function loadMaterialList() {
+    if (listState.loading) { return; }
+    listState.loading = true;
+    var seq = ++listState.seq;
+    document.getElementById("btn-query").disabled = true;
+    document.getElementById("btn-reset").disabled = true;
+    renderListState("loading");
+    var filters = collectListFilters();
+    var url = buildMaterialQuery(filters, listState.page, listState.pageSize);
+    apiGet(url).then(function (data) {
+      if (seq !== listState.seq) { return; }
+      listState.total = Number(data.total || 0);
+      listState.page = Number(data.page || listState.page);
+      renderMaterialList(data.items || [], listState.total);
+    }).catch(function (err) {
+      if (seq !== listState.seq) { return; }
+      document.getElementById("material-tbody").innerHTML = "";
+      document.getElementById("list-pager").style.display = "none";
+      document.getElementById("btn-list-refresh").style.display = "none";
+      renderListState("error", err && err.message ? err.message : "资料列表加载失败");
+    }).then(function () {
+      listState.loading = false;
+      document.getElementById("btn-query").disabled = false;
+      document.getElementById("btn-reset").disabled = false;
+    });
+  }
+
+  /** 初始化 01 筛选区（分类下拉填充；按钮与事件绑定）。 */
+  function initMaterialListView() {
+    var sel = document.getElementById("f-category");
+    getCategories().then(function (items) {
+      var html = '<option value="">全部分类</option>';
+      items.forEach(function (c) {
+        html += '<option value="' + esc(c.code) + '">' + esc(c.name) + "</option>";
+      });
+      var prev = sel.value;
+      sel.innerHTML = html;
+      sel.value = prev;
+    });
+    document.getElementById("btn-query").addEventListener("click", function () {
+      listState.page = 1;
+      loadMaterialList();
+    });
+    document.getElementById("btn-reset").addEventListener("click", function () {
+      document.getElementById("f-name").value = "";
+      document.getElementById("f-category").value = "";
+      document.getElementById("f-status").value = "";
+      document.getElementById("f-from").value = "";
+      document.getElementById("f-to").value = "";
+      listState.page = 1;
+      loadMaterialList();
+    });
+    document.getElementById("btn-list-refresh").addEventListener("click", function () {
+      loadMaterialList();
+    });
+    document.getElementById("btn-prev").addEventListener("click", function () {
+      if (listState.page > 1) { listState.page -= 1; loadMaterialList(); }
+    });
+    document.getElementById("btn-next").addEventListener("click", function () {
+      var totalPages = Math.max(1, Math.ceil(listState.total / listState.pageSize));
+      if (listState.page < totalPages) { listState.page += 1; loadMaterialList(); }
+    });
+    // 行操作 [查看详情] → 03 资料详情页（事件委托）
+    document.getElementById("material-tbody").addEventListener("click", function (ev) {
+      var target = ev.target;
+      if (target && target.getAttribute && target.getAttribute("data-goto-material")) {
+        window.location.hash = "#material/" + encodeURIComponent(target.getAttribute("data-goto-material"));
+      }
+    });
+    document.getElementById("btn-open-upload").addEventListener("click", goUploadNew);
+  }
+
+  // ---------------- 模块 1：02 资料上传页（新建 / 重新上传） ----------------
+  // 当前上传模式：new=新建上传；reupload=重新上传（生成新版本）
+  var uploadState = { mode: "new", materialId: "", submitting: false };
+
+  /** 重置上传页状态为新建模式。 */
+  function resetUploadNew() {
+    uploadState = { mode: "new", materialId: "", submitting: false };
+    document.getElementById("upload-title").textContent = "资料上传";
+    document.getElementById("upload-form-title").innerHTML =
+      '上传旅游资料 <span class="sub">带 * 为必填项；资料格式以 Markdown 为主，PDF 可选。</span>';
+    document.getElementById("upload-success").style.display = "none";
+    document.getElementById("upload-form-area").style.display = "";
+    document.getElementById("reupload-info").style.display = "none";
+    document.getElementById("row-category").style.display = "";
+    document.getElementById("row-title").style.display = "";
+    document.getElementById("row-desc").style.display = "";
+    document.getElementById("upload-title-input").value = "";
+    document.getElementById("upload-desc-input").value = "";
+    document.getElementById("upload-file-input").value = "";
+    document.getElementById("upload-file-name").textContent = "已选择文件：未选择文件";
+    document.getElementById("upload-msg").innerHTML = "";
+    var radios = document.querySelectorAll('input[name="category_code"]');
+    for (var i = 0; i < radios.length; i++) { radios[i].checked = false; }
+    document.getElementById("btn-upload-submit").disabled = false;
+    document.getElementById("btn-upload-submit").textContent = "提交";
+  }
+
+  /** 初始化上传页：分类单选（五类）与各按钮事件。 */
+  function initUploadView() {
+    getCategories().then(function (items) {
+      var box = document.getElementById("category-radios");
+      var html = "";
+      items.forEach(function (c) {
+        html += '<label><input type="radio" name="category_code" value="' + esc(c.code) + '"> ' + esc(c.name) + "</label>";
+      });
+      box.innerHTML = html;
+    });
+    var fileInput = document.getElementById("upload-file-input");
+    fileInput.addEventListener("change", function () {
+      var name = fileInput.files && fileInput.files.length ? fileInput.files[0].name : "";
+      document.getElementById("upload-file-name").textContent = "已选择文件：" + (name || "未选择文件");
+    });
+    document.getElementById("btn-upload-submit").addEventListener("click", submitUpload);
+    document.getElementById("btn-upload-cancel").addEventListener("click", function () {
+      window.location.hash = "#materials";
+    });
+    document.getElementById("btn-upload-back").addEventListener("click", function () {
+      window.location.hash = "#materials";
+    });
+    document.getElementById("btn-us-detail").addEventListener("click", function () {
+      window.location.hash = "#material/" + encodeURIComponent(uploadState.materialId);
+    });
+    document.getElementById("btn-us-list").addEventListener("click", function () {
+      window.location.hash = "#materials";
+    });
+  }
+
+  /** 提交上传（新建走 POST /api/materials/upload；重新上传走 POST /api/materials/{id}/reupload）。 */
+  function submitUpload() {
+    if (uploadState.submitting) { return; }
+    var msgEl = document.getElementById("upload-msg");
+    msgEl.innerHTML = "";
+    var fileInput = document.getElementById("upload-file-input");
+    var form = new FormData();
+    if (uploadState.mode === "new") {
+      var checked = document.querySelector('input[name="category_code"]:checked');
+      if (!checked) {
+        msgEl.innerHTML = '<span class="err-text">请选择资料分类（交通/景点/线路/美食/酒店）</span>';
+        return;
+      }
+      var title = (document.getElementById("upload-title-input").value || "").trim();
+      if (!title) {
+        msgEl.innerHTML = '<span class="err-text">请输入资料名称</span>';
+        return;
+      }
+      form.append("category_code", checked.value);
+      form.append("title", title);
+      form.append("description", (document.getElementById("upload-desc-input").value || "").trim());
+    }
+    if (!fileInput.files || !fileInput.files.length) {
+      msgEl.innerHTML = '<span class="err-text">请选择要上传的文件</span>';
+      return;
+    }
+    form.append("file", fileInput.files[0]);
+
+    var btn = document.getElementById("btn-upload-submit");
+    uploadState.submitting = true;
+    btn.disabled = true;
+    btn.textContent = "提交中…";
+    var url = uploadState.mode === "new"
+      ? "/api/materials/upload"
+      : "/api/materials/" + encodeURIComponent(uploadState.materialId) + "/reupload";
+
+    apiPost(url, form).then(function (data) {
+      // 提交成功：显示成功提示区（待解析（import_job：待执行））
+      uploadState.materialId = data.material_id || uploadState.materialId;
+      document.getElementById("upload-form-area").style.display = "none";
+      document.getElementById("upload-success").style.display = "";
+      document.getElementById("us-material-id").textContent = data.material_id || "—";
+      document.getElementById("us-version").textContent = data.version || "—";
+      document.getElementById("us-status").innerHTML =
+        parseStatusTag(data.parse_status || "待解析", null) + ' <span class="muted">待解析（import_job：' +
+        esc(data.job_status || "待执行") + "）</span>";
+      document.getElementById("us-job").textContent = (data.job_id || "—") + "（类型 " + (data.job_type || "parse") + "）";
+    }).catch(function (err) {
+      msgEl.innerHTML = '<span class="err-text">' + esc(err && err.message ? err.message : "上传失败，请重试") + "</span>";
+    }).then(function () {
+      uploadState.submitting = false;
+      btn.disabled = false;
+      btn.textContent = "提交";
+    });
+  }
+
+  /** 进入重新上传模式：先读取原资料基本信息，只读展示名称/分类/当前版本。 */
+  function enterReupload(materialId) {
+    resetUploadNew();
+    uploadState.mode = "reupload";
+    uploadState.materialId = materialId;
+    document.getElementById("upload-title").textContent = "重新上传（生成新版本）";
+    document.getElementById("upload-form-title").innerHTML =
+      '重新上传（生成新版本） <span class="sub">带 * 为必填项；仅替换文件，生成新版本（版本号递增）。</span>';
+    document.getElementById("reupload-info").style.display = "";
+    document.getElementById("row-category").style.display = "none";
+    document.getElementById("row-title").style.display = "none";
+    document.getElementById("row-desc").style.display = "none";
+    apiGet("/api/materials/" + encodeURIComponent(materialId)).then(function (data) {
+      var m = data.material || {};
+      document.getElementById("ru-title").textContent = m.title || "—";
+      document.getElementById("ru-category").textContent = (m.category_name || "") + "（" + (m.category_code || "") + "）";
+      document.getElementById("ru-version").textContent = m.version || "—";
+    }).catch(function (err) {
+      document.getElementById("upload-msg").innerHTML =
+        '<span class="err-text">' + esc(err && err.message ? err.message : "资料读取失败") + "</span>";
+    });
+  }
+
+  // ---------------- 模块 1：03 资料详情页 ----------------
+  var detailState = { materialId: "" };
+
+  /** 渲染 03 详情错误/加载状态。 */
+  function renderDetailState(kind, message, materialId) {
+    var card = document.getElementById("md-state-card");
+    var box = document.getElementById("md-state-box");
+    var content = document.getElementById("md-content");
+    if (kind === "loading") {
+      card.style.display = "";
+      content.style.display = "none";
+      box.innerHTML = "正在加载资料详情……";
+    } else if (kind === "error") {
+      card.style.display = "";
+      content.style.display = "none";
+      var extra = "";
+      if (/不存在/.test(message || "")) {
+        extra = '<div class="actions"><button class="btn small" id="btn-md-go-list" type="button">返回资料列表</button></div>';
+      } else {
+        extra = '<div class="actions"><button class="btn small" id="btn-md-retry" type="button">重试</button></div>';
+      }
+      box.innerHTML = esc(message || "资料详情加载失败") + extra;
+      var retry = document.getElementById("btn-md-retry");
+      if (retry) { retry.addEventListener("click", function () { loadMaterialDetail(detailState.materialId); }); }
+      var goList = document.getElementById("btn-md-go-list");
+      if (goList) { goList.addEventListener("click", function () { window.location.hash = "#materials"; }); }
+    } else {
+      card.style.display = "none";
+      content.style.display = "";
+    }
+  }
+
+  /** 渲染 03 基本信息网格（字段来自 TravelMaterial）。 */
+  function renderDetailBasic(m) {
+    var rows = [
+      ["资料名称", m.title], ["资料ID", m.material_id],
+      ["分类", (m.category_name || "") + "（" + (m.category_code || "") + "）"], ["版本", m.version],
+      ["文件格式", m.file_format], ["文件大小", fmtSize(m.file_size)],
+      ["原始文件名", m.file_name], ["解析状态", ""],
+      ["解析完成时间", fmtTime(m.parsed_at)], ["更新时间", fmtTime(m.updated_at)],
+      ["资料说明", m.description || "—"]
+    ];
+    var html = rows.map(function (pair) {
+      var val = pair[1];
+      if (pair[0] === "解析状态") {
+        var extra = "";
+        if (m.parse_status === "解析中" && m.parse_progress !== null && m.parse_progress !== undefined) {
+          extra = ' <span class="muted">进度 ' + esc(m.parse_progress) + "%</span>";
+        }
+        if (m.parse_status === "解析失败" && m.parse_error) {
+          extra = ' <span class="err-text">失败原因：' + esc(m.parse_error) + "</span>";
+        }
+        val = parseStatusTag(m.parse_status, null) + extra;
+        return '<div class="kv"><span class="k">' + esc(pair[0]) + '</span><span class="v">' + val + "</span></div>";
+      }
+      return '<div class="kv"><span class="k">' + esc(pair[0]) + '</span><span class="v">' + esc(val === null || val === undefined || val === "" ? "—" : val) + "</span></div>";
+    });
+    document.getElementById("md-basic").innerHTML = html.join("");
+  }
+
+  /** 渲染 03 解析任务区（最近一条 parse 任务：状态/进度/耗时/失败原因）。 */
+  function renderDetailJob(material, job) {
+    var box = document.getElementById("md-job");
+    var refreshBtn = document.getElementById("btn-md-refresh");
+    // 解析中提供 [刷新] 手动刷新
+    refreshBtn.style.display = material.parse_status === "解析中" ? "" : "none";
+    if (!job) {
+      var err = material.parse_status === "解析失败" && material.parse_error
+        ? '<div class="err-text" style="margin-top:6px;">失败原因：' + esc(material.parse_error) + "</div>" : "";
+      box.innerHTML = '<div class="muted">暂无解析任务记录（当前解析状态：' + esc(material.parse_status || "—") + "）</div>" + err;
+      return;
+    }
+    var html = "<div>" +
+      '<span class="muted">解析任务：import_job（类型=' + esc(job.job_type || "parse") + "）</span>&nbsp;&nbsp;" +
+      "任务状态：" + jobStatusTag(job.status) + "&nbsp;&nbsp;" +
+      '<span class="muted">进度：' + esc(job.progress === null || job.progress === undefined ? "—" : job.progress + "%") + "</span>&nbsp;&nbsp;" +
+      '<span class="muted">耗时：' + esc(fmtElapsed(job.elapsed_ms)) + "</span>&nbsp;&nbsp;" +
+      '<span class="muted">任务ID：' + esc(job.job_id || "—") + "</span>&nbsp;&nbsp;" +
+      '<span class="muted">开始：' + esc(fmtTime(job.started_at)) + "</span>&nbsp;&nbsp;" +
+      '<span class="muted">结束：' + esc(fmtTime(job.finished_at)) + "</span>" +
+      "</div>";
+    if (job.error || (material.parse_status === "解析失败" && material.parse_error)) {
+      html += '<div class="err-text" style="margin-top:6px;">失败原因：' + esc(job.error || material.parse_error) + "</div>";
+    } else {
+      html += '<div class="muted" style="margin-top:6px;">失败原因：—（解析成功时无失败原因）</div>';
+    }
+    box.innerHTML = html;
+  }
+
+  /** 渲染 03 解析结果区（知识单元统计与列表；只读）。 */
+  function renderDetailUnits(data) {
+    var summary = data.unit_summary || {};
+    var total = summary.total || 0;
+    document.getElementById("md-unit-summary").textContent =
+      "共 " + total + " 个：待发布 " + (summary["待发布"] || 0) +
+      " / 已发布 " + (summary["已发布"] || 0) +
+      " / 已下架 " + (summary["已下架"] || 0) +
+      "；仅“已发布”可被用户端问答使用。";
+    var units = data.units || [];
+    var tbody = document.getElementById("md-units-tbody");
+    var empty = document.getElementById("md-units-empty");
+    if (!units.length) {
+      tbody.innerHTML = "";
+      empty.style.display = "";
+      return;
+    }
+    empty.style.display = "none";
+    var html = [];
+    units.forEach(function (u) {
+      html.push(
+        "<tr>" +
+          "<td>" + esc(u.unit_id) + "</td>" +
+          "<td>" + esc(u.title) + "</td>" +
+          "<td>" + esc(u.category_code) + "</td>" +
+          "<td>" + publishStatusTag(u.publish_status) + "</td>" +
+          "<td>" + esc(fmtTime(u.updated_at)) + "</td>" +
+          "<td>" + esc(fmtChunkShort(u.chunk_id)) + "</td>" +
+          '<td><button class="btn small" data-goto-unit="' + esc(u.unit_id) + '" type="button">查看详情</button></td>' +
+        "</tr>"
+      );
+    });
+    tbody.innerHTML = html.join("");
+  }
+
+  /** 加载 03 资料详情（GET /api/materials/{id}）。 */
+  function loadMaterialDetail(materialId) {
+    detailState.materialId = materialId;
+    renderDetailState("loading");
+    apiGet("/api/materials/" + encodeURIComponent(materialId)).then(function (data) {
+      var m = data.material || {};
+      document.getElementById("md-title").textContent = m.title || "资料详情";
+      document.getElementById("md-status-tag").innerHTML = parseStatusTag(m.parse_status, null);
+      renderDetailBasic(m);
+      renderDetailJob(m, data.latest_parse_job);
+      renderDetailUnits(data);
+      renderDetailState("ready");
+    }).catch(function (err) {
+      document.getElementById("md-title").textContent = "资料详情";
+      document.getElementById("md-status-tag").innerHTML = "";
+      var msg = err && err.message ? err.message : "资料详情加载失败";
+      if (err && err.code === 2004 && !/不存在/.test(msg)) { msg = "资料不存在或已失效"; }
+      renderDetailState("error", msg);
+    });
+  }
+
+  /** 初始化 03 详情页按钮事件。 */
+  function initDetailView() {
+    document.getElementById("btn-md-back").addEventListener("click", function () {
+      window.location.hash = "#materials";
+    });
+    document.getElementById("btn-md-reupload").addEventListener("click", function () {
+      if (!detailState.materialId) { return; }
+      window.location.hash = "#reupload/" + encodeURIComponent(detailState.materialId);
+    });
+    document.getElementById("btn-md-refresh").addEventListener("click", function () {
+      if (detailState.materialId) { loadMaterialDetail(detailState.materialId); }
+    });
+    document.getElementById("btn-md-all-units").addEventListener("click", function () {
+      if (!detailState.materialId) { return; }
+      window.location.hash = "#units?source_material_id=" + encodeURIComponent(detailState.materialId);
+    });
+    // 行操作 [查看详情] → 05 知识单元详情页（模块 2 路由）
+    document.getElementById("md-units-tbody").addEventListener("click", function (ev) {
+      var target = ev.target;
+      if (target && target.getAttribute && target.getAttribute("data-goto-unit")) {
+        window.location.hash = "#unit/" + encodeURIComponent(target.getAttribute("data-goto-unit"));
+      }
+    });
+  }
+
+  // ---------------- 注册模块 1 路由并启动 ----------------
+  registerRoute(/^#materials(\?|$)/, function () {
+    // 进入列表视图：按当前条件加载（若已加载过也可直接刷新）
+    loadMaterialList();
+    return "materials";
+  });
+  registerRoute(/^#upload(\?|$)/, function () {
+    resetUploadNew();
+    return "upload";
+  });
+  registerRoute(/^#reupload\/([^/?]+)/, function (match) {
+    enterReupload(decodeURIComponent(match[1]));
+    return "upload";
+  });
+  registerRoute(/^#material\/([^/?]+)/, function (match) {
+    loadMaterialDetail(decodeURIComponent(match[1]));
+    return "material-detail";
+  });
+
+  initMaterialListView();
+  initUploadView();
+  initDetailView();
+  window.addEventListener("hashchange", handleRoute);
+
+  // 暴露公共 API 供模块 2 脚本复用（注册路由、视图切换、请求与格式化工具）
+  window.TravelAdmin = {
+    CATEGORY_FALLBACK: CATEGORY_FALLBACK,
+    apiGet: apiGet,
+    apiPost: apiPost,
+    apiRequest: apiRequest,
+    esc: esc,
+    fmtTime: fmtTime,
+    fmtSize: fmtSize,
+    fmtElapsed: fmtElapsed,
+    fmtChunkShort: fmtChunkShort,
+    tag: tag,
+    jobStatusTag: jobStatusTag,
+    publishStatusTag: publishStatusTag,
+    parseStatusTag: parseStatusTag,
+    getCategories: getCategories,
+    categoryNameOf: categoryNameOf,
+    registerRoute: registerRoute,
+    showView: showView,
+    toast: toast,
+    route: handleRoute
+  };
+
+  // 首次进入：按当前 hash 渲染（默认 #materials；用 replaceState 避免触发额外 hashchange）
+  if (!window.location.hash) {
+    if (window.history && window.history.replaceState) {
+      window.history.replaceState(null, "", "#materials");
+    }
+  }
+  handleRoute();
+})();
+</script>
+<!-- ================= 模块 2 脚本追加点（04～05 视图与交互由模块 2 追加） ================= -->
+</body>
+</html>
