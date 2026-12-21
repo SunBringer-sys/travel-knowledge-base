@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>旅游知识库 · 智能问答</title>
+<!--
+  07 智能问答页（结果页）（模块 4 · 智能问答与引用来源，唯一 owner）
+  原生 HTML/CSS/JS 同页内联，无第三方依赖，由 API 进程静态托管（GET /qa.html）。
+  区块：顶部导航、重新提问入口区（唯一提交按钮）、用户问题气泡、答案区（SSE 流式）、
+        引用来源区（引用卡片按 cid 升序 + [查看原文]）、原文查看弹层（[关闭]）、
+        提示消息区（abstained=true 时通过页内 renderAbstainMessage(done) 渲染）。
+  入口：读取 location.search 的 q 与 ask=1，ask=1 且 q 非空时填入输入框并自动发起提问，
+        提问后用 history.replaceState 去掉查询参数；直接访问 qa.html 不自动提问。
+  约束：仅调用 POST /api/qa/ask；不读写浏览器本地存储；无登录/历史会话/分类选择/
+        点赞点踩/复制引用；不提供中断/重新生成类按钮（SPEC T6 默认不做）。
+-->
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #F7F7F7;
+    color: #222222;
+    font-family: "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  /* 顶部导航：左产品名，右说明；无登录入口、无导航菜单 */
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 24px;
+    background: #FFFFFF;
+    border-bottom: 1px solid #D9D9D9;
+  }
+  .topbar .brand { font-size: 20px; font-weight: 600; color: #222222; }
+  .topbar .tagline { font-size: 12px; color: #777777; }
+  .container { max-width: 1080px; margin: 0 auto; padding: 18px 24px 40px; }
+  .panel {
+    background: #FFFFFF;
+    border: 1px solid #D9D9D9;
+    border-radius: 4px;
+    padding: 14px 16px;
+    margin-bottom: 14px;
+  }
+  /* 重新提问入口区 */
+  .ask-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    background: #FAFAFA;
+  }
+  #question-input {
+    flex: 1 1 420px;
+    max-width: 620px;
+    height: 42px;
+    padding: 0 14px;
+    font-size: 14px;
+    border: 1px solid #9A9A9A;
+    border-radius: 4px;
+    outline: none;
+    background: #FFFFFF;
+  }
+  #question-input:focus { border-color: #2F6FDE; }
+  .btn-primary {
+    height: 42px;
+    padding: 0 20px;
+    font-size: 14px;
+    color: #FFFFFF;
+    background: #2F6FDE;
+    border: 1px solid #2F6FDE;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .btn-primary:hover { background: #255CC0; }
+  .btn-primary:disabled {
+    background: #B7C7E8;
+    border-color: #B7C7E8;
+    cursor: not-allowed;
+  }
+  .btn-default {
+    padding: 4px 12px;
+    font-size: 12px;
+    color: #333333;
+    background: #FFFFFF;
+    border: 1px solid #9A9A9A;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .btn-default:hover { border-color: #2F6FDE; color: #2F6FDE; }
+  .hint { font-size: 12px; color: #777777; }
+  /* 校验/状态提示 */
+  .error-msg {
+    flex-basis: 100%;
+    margin: 2px 0 0;
+    font-size: 13px;
+    color: #D93025;
+    min-height: 18px;
+  }
+  .busy-hint {
+    flex-basis: 100%;
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: #2F6FDE;
+  }
+  /* 用户问题气泡 */
+  .user-bubble {
+    display: none;
+    width: 760px;
+    max-width: 100%;
+    padding: 10px 14px;
+    background: #EFEFEF;
+    border: 1px solid #C9C9C9;
+    border-radius: 4px;
+    margin-bottom: 14px;
+  }
+  .user-bubble .label { font-size: 12px; color: #888888; }
+  .user-bubble .text { font-size: 15px; font-weight: 600; color: #222222; white-space: pre-wrap; word-break: break-word; }
+  /* 区块标题与说明 */
+  .section-title {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin: 0 0 10px;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .section-title .sub { font-size: 12px; font-weight: 400; color: #888888; }
+  /* 答案区 */
+  .answer-box {
+    min-height: 64px;
+    padding: 14px 16px;
+    background: #FFFFFF;
+    border: 1px solid #9A9A9A;
+    border-radius: 4px;
+    font-size: 14px;
+    color: #222222;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .answer-box .placeholder { font-size: 13px; color: #999999; }
+  .answer-box .generating { font-size: 12px; color: #2F6FDE; white-space: normal; }
+  .answer-box .error-text { font-size: 14px; color: #D93025; white-space: normal; }
+  /* 回答正文行内引用编号 [n]：可点击，点击滚动到对应引用卡片并高亮 */
+  .cite-ref {
+    display: inline-block;
+    padding: 0 4px;
+    font-size: 12px;
+    color: #2F6FDE;
+    background: #EEF3FD;
+    border: 1px solid #B7C7E8;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .cite-ref:hover { background: #DCE7FB; }
+  /* 引用来源区 */
+  .cite-area { display: none; }
+  .cite-card {
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    background: #FAFAFA;
+    border: 1px solid #BDBDBD;
+    border-radius: 4px;
+  }
+  .cite-card.highlight { border-color: #2F6FDE; background: #EEF3FD; }
+  .cite-card .card-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 6px;
+  }
+  .cite-card .card-cid { font-size: 15px; font-weight: 600; color: #222222; }
+  .cite-card .card-material { font-size: 13px; font-weight: 600; color: #333333; flex: 1 1 auto; }
+  .cite-card .card-line { font-size: 13px; color: #333333; }
+  .cite-card .card-origin { font-size: 13px; color: #555555; }
+  .cite-foot-note { font-size: 12px; color: #777777; }
+  /* 原文查看弹层（浮层，默认隐藏） */
+  .modal-mask {
+    display: none;
+    position: fixed;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.35);
+    z-index: 20;
+  }
+  .modal-mask.open { display: block; }
+  .modal-box {
+    width: 720px;
+    max-width: calc(100% - 32px);
+    margin: 80px auto 0;
+    padding: 14px 16px;
+    background: #F2F2F2;
+    border: 1px solid #888888;
+    border-radius: 4px;
+  }
+  .modal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .modal-title { font-size: 14px; font-weight: 600; color: #222222; }
+  .modal-meta { font-size: 12px; color: #777777; margin-bottom: 8px; }
+  .modal-text {
+    padding: 12px 14px;
+    background: #FFFFFF;
+    border: 1px solid #9A9A9A;
+    border-radius: 3px;
+    font-size: 13px;
+    color: #333333;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .modal-origin { font-size: 12px; color: #777777; margin-top: 6px; }
+  /* 提示消息区（拒答时展示；三种互斥，同一时刻只出现一种） */
+  .prompt-area { display: none; }
+  .prompt-card {
+    padding: 12px 14px;
+    background: #FAFAFA;
+    border: 1px solid #BDBDBD;
+    border-radius: 4px;
+  }
+  .prompt-card .prompt-title { font-size: 13px; font-weight: 600; color: #333333; margin-bottom: 6px; }
+  .prompt-card .prompt-text { font-size: 13px; color: #555555; white-space: pre-wrap; word-break: break-word; }
+  .prompt-note { font-size: 12px; color: #888888; margin-top: 8px; }
+</style>
+</head>
+<body>
+  <!-- 顶部导航：左产品名，右说明（无登录入口、无导航菜单） -->
+  <header class="topbar">
+    <div class="brand">旅游知识库</div>
+    <div class="tagline">单轮问答 ｜ 无需登录 ｜ 回答仅依据已发布资料</div>
+  </header>
+
+  <main class="container">
+    <!-- 重新提问入口区：唯一提交按钮 [重新提问] + 输入框 + 提示 -->
+    <section class="panel ask-bar" aria-label="重新提问入口区">
+      <input id="question-input" type="text" maxlength="1000" autocomplete="off"
+             placeholder="继续提问：请输入新的问题……" aria-label="问题输入框">
+      <button id="reask-btn" class="btn-primary" type="button">重新提问</button>
+      <span class="hint">每次提问独立处理，不读取上一轮上下文</span>
+      <div id="error-msg" class="error-msg" role="alert" style="display: none;"></div>
+      <div id="busy-hint" class="busy-hint" style="display: none;"></div>
+    </section>
+
+    <!-- 用户问题气泡（只读展示当前问题） -->
+    <section id="user-bubble" class="user-bubble" aria-label="用户问题气泡">
+      <div class="label">用户问题</div>
+      <div id="user-question" class="text"></div>
+    </section>
+
+    <!-- 答案区：SSE delta 流式追加，正文 [n] 行内渲染为引用编号 -->
+    <section class="panel" aria-label="答案区">
+      <h2 class="section-title">回答（流式逐步展示） <span class="sub">回答以流式方式逐步展示；每句结论后用 [n] 标注引用编号。</span></h2>
+      <div id="answer-box" class="answer-box">
+        <span class="placeholder">请输入问题并点击 [重新提问]，回答将在此处流式展示。</span>
+      </div>
+    </section>
+
+    <!-- 引用来源区（仅 abstained=false 且有引用时展示） -->
+    <section id="cite-area" class="panel cite-area" aria-label="引用来源区">
+      <h2 class="section-title">引用来源 <span class="sub">按 PRD 5.2.3：至少包含资料名称、知识单元标题、原文定位信息；点击 [查看原文] 打开原文查看弹层。</span></h2>
+      <div id="cite-cards"></div>
+      <div class="cite-foot-note">引用来源必须与实际用于回答的知识单元一致，不得标注未使用的资料；引用编号 [1][2] 与回答正文标注一一对应。</div>
+    </section>
+
+    <!-- 提示消息区（abstained=true 时由 renderAbstainMessage(done) 渲染；三种提示互斥） -->
+    <section id="prompt-area" class="panel prompt-area" aria-label="提示消息区">
+      <h2 class="section-title">提示消息（拒答 / 资料不足） <span class="sub">按 PRD 5.2.4：说明缺少哪些信息或资料存在哪些不一致；不展示引用来源卡片。</span></h2>
+      <div class="prompt-card">
+        <div id="prompt-title" class="prompt-title"></div>
+        <div id="prompt-text" class="prompt-text"></div>
+      </div>
+      <div class="prompt-note">出现任一提示时属于拒答场景，页面不展示引用来源区。</div>
+    </section>
+  </main>
+
+  <!-- 原文查看弹层：点击引用卡片 [查看原文] 打开，[关闭] 关闭 -->
+  <div id="modal-mask" class="modal-mask" aria-label="原文查看弹层">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <div id="modal-title" class="modal-title">原文查看</div>
+        <button id="modal-close-btn" class="btn-default" type="button">关闭</button>
+      </div>
+      <div id="modal-meta" class="modal-meta"></div>
+      <div id="modal-text" class="modal-text"></div>
+      <div id="modal-origin" class="modal-origin"></div>
+    </div>
+  </div>
+
+<script>
+/*
+ * 07 智能问答页脚本（原生 JS，无第三方依赖）
+ * 1) 入口：读取 location.search 的 q 与 ask=1（decodeURIComponent 安全处理）；
+ *    ask=1 且 q 非空 → 填入输入框并立即提问，提问后 history.replaceState 去掉查询参数；
+ *    直接访问 qa.html 不自动提问。
+ * 2) 提问：校验非空 / ≤ 1000 字 → 生成中按钮置灰并提示“正在生成回答，请稍候” →
+ *    fetch POST /api/qa/ask，ReadableStream 读取 SSE（处理跨包半行），按事件驱动状态机。
+ * 3) SSE 事件：meta（显示问题气泡、清空旧结果）→ delta（流式追加正文，[n] 渲染为可点击引用编号）
+ *    → citation（暂存引用列表）→ done（正常/拒答切换展示）或 error（答案区显示中文错误提示）。
+ * 4) abstained=true：隐藏引用来源区/关闭原文弹层，调用页内 renderAbstainMessage(done) 渲染提示消息区。
+ * 5) 仅调用 POST /api/qa/ask；不读写浏览器本地存储；无历史会话/分类选择/点赞点踩/复制引用。
+ */
+(function () {
+  "use strict";
+
+  // 问题长度上限（与 qa.question_max_length=1000 同口径，SPEC T10）
+  var MAX_QUESTION_LENGTH = 1000;
+
+  // 错误码 → 中文提示（既有错误码，不新增；SPEC §4.1 错误码表）
+  var ERROR_TEXT_BY_CODE = {
+    4001: "问题格式不正确，请修改后重试",
+    4002: "请求过于频繁，请稍后再试",
+    4005: "服务异常，请稍后重试",
+    5004: "回答生成失败，请稍后重试",
+    5005: "依赖服务不可用，请稍后重试"
+  };
+
+  // 提示消息区三种互斥类型 → 默认标题（与原型 07 / 模块 5 默认口径一致）
+  var ABSTAIN_TITLES = {
+    "资料不足": "资料不足提示",
+    "超出知识库范围": "超出知识库范围提示",
+    "资料冲突": "资料冲突提示"
+  };
+
+  // 提示消息区三种互斥类型 → 默认文案（原型 07 占位文案；done.message.text 为空时兜底）
+  var ABSTAIN_DEFAULT_TEXTS = {
+    "资料不足": "未在知识库中找到相关资料。缺少信息：（占位）请补充具体信息或换个问法。",
+    "超出知识库范围": "知识库不包含实时票价、实时余票、预订下单、地图导航等信息。",
+    "资料冲突": "找到的资料存在不一致：（占位）不同说法 / 无法确定，系统不自行编造结论。"
+  };
+
+  var inputEl = document.getElementById("question-input");
+  var reaskBtn = document.getElementById("reask-btn");
+  var errorEl = document.getElementById("error-msg");
+  var busyEl = document.getElementById("busy-hint");
+  var userBubbleEl = document.getElementById("user-bubble");
+  var userQuestionEl = document.getElementById("user-question");
+  var answerBox = document.getElementById("answer-box");
+  var citeArea = document.getElementById("cite-area");
+  var citeCardsEl = document.getElementById("cite-cards");
+  var promptArea = document.getElementById("prompt-area");
+  var promptTitleEl = document.getElementById("prompt-title");
+  var promptTextEl = document.getElementById("prompt-text");
+  var modalMask = document.getElementById("modal-mask");
+  var modalTitleEl = document.getElementById("modal-title");
+  var modalMetaEl = document.getElementById("modal-meta");
+  var modalTextEl = document.getElementById("modal-text");
+  var modalOriginEl = document.getElementById("modal-origin");
+  var modalCloseBtn = document.getElementById("modal-close-btn");
+
+  // 当前对话状态（单轮问答：每次提交都重置）
+  var state = {
+    busy: false,             // 是否正在生成（生成中禁止重复提交）
+    question: "",            // 当前问题文本
+    answerText: "",          // 当前已累计的回答正文（含 [n]）
+    citations: [],           // 当前引用列表（citation 事件送达，按 cid 升序）
+    abstained: false,        // 当前 done 是否为拒答
+    controller: null         // 当前请求的取消控制器（仅用于断连/异常收尾）
+  };
+
+  /** 显示输入/校验提示（传空字符串则隐藏）。 */
+  function showError(text) {
+    if (text) {
+      errorEl.textContent = text;
+      errorEl.style.display = "block";
+    } else {
+      errorEl.textContent = "";
+      errorEl.style.display = "none";
+    }
+  }
+
+  /** 显示/隐藏生成中提示（“正在生成回答，请稍候”）。 */
+  function showBusyHint(show) {
+    if (show) {
+      busyEl.textContent = "正在生成回答，请稍候";
+      busyEl.style.display = "block";
+    } else {
+      busyEl.textContent = "";
+      busyEl.style.display = "none";
+    }
+  }
+
+  /** 设置生成中状态：按钮置灰防重复提交，并切换提示。 */
+  function setBusy(busy) {
+    state.busy = !!busy;
+    reaskBtn.disabled = !!busy;
+    showBusyHint(!!busy);
+  }
+
+  /** 校验问题：去首尾空格后非空、长度 ≤ 1000 字且不含控制字符；通过返回问题文本，否则提示并返回 null。 */
+  function validateQuestion(raw) {
+    var question = String(raw || "").trim();
+    if (!question) {
+      // 空问题/纯空白：提示“请输入你的旅游问题”，不发起请求
+      showError("请输入你的旅游问题");
+      return null;
+    }
+    if (question.length > MAX_QUESTION_LENGTH) {
+      // 超长：提示“问题不能超过 1000 字”，不发起请求
+      showError("问题不能超过 1000 字");
+      return null;
+    }
+    // 控制字符校验（与后端一致）：含 C0/DEL/C1 控制字符时提示，不发起请求
+    for (var i = 0; i < question.length; i++) {
+      var code = question.charCodeAt(i);
+      if (code < 0x20 || code === 0x7F || (code >= 0x80 && code <= 0x9F)) {
+        showError("问题包含非法控制字符，请修改后重试");
+        return null;
+      }
+    }
+    showError("");
+    return question;
+  }
+
+  /** HTML 转义（回答正文与引用字段先转义再渲染，防止 HTML 注入）。 */
+  function escapeHtml(text) {
+    return String(text == null ? "" : text)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  /** 把已转义的回答正文中的 [n] 渲染为可点击引用编号（data-cid=n）。 */
+  function renderAnswerHtml(text) {
+    var escaped = escapeHtml(text);
+    return escaped.replace(/\[(\d+)\]/g, function (match, num) {
+      return '<span class="cite-ref" data-cid="' + num + '">[' + num + ']</span>';
+    });
+  }
+
+  /** 清空引用来源区（隐藏区块并清除旧卡片）。 */
+  function clearCitationArea() {
+    citeCardsEl.innerHTML = "";
+    citeArea.style.display = "none";
+  }
+
+  /** 清空提示消息区（隐藏）。 */
+  function clearPromptArea() {
+    promptTitleEl.textContent = "";
+    promptTextEl.textContent = "";
+    promptArea.style.display = "none";
+  }
+
+  /** 关闭原文查看弹层。 */
+  function closeModal() {
+    modalMask.className = "modal-mask";
+    modalTitleEl.textContent = "原文查看";
+    modalMetaEl.textContent = "";
+    modalTextEl.textContent = "";
+    modalOriginEl.textContent = "";
+  }
+
+  /** 打开原文查看弹层：展示引用对应的资料名称、知识单元标题、原文片段与定位信息。 */
+  function openModal(citation) {
+    if (!citation) { return; }
+    var cid = Number(citation.cid || 0);
+    var unitTitle = String(citation.unit_title || "");
+    modalTitleEl.textContent = "原文查看 · [" + cid + "] " + unitTitle;
+    modalMetaEl.textContent = "资料名称：" + String(citation.material_title || "") + "　｜　知识单元标题：" + unitTitle;
+    modalTextEl.textContent = String(citation.text || "");
+    modalOriginEl.textContent = "原文定位信息：" + String(citation.origin || "");
+    modalMask.className = "modal-mask open";
+  }
+
+  /** 按 cid 升序排序引用列表（返回新数组）。 */
+  function sortCitations(list) {
+    return (list || []).slice().sort(function (a, b) {
+      return Number(a.cid || 0) - Number(b.cid || 0);
+    });
+  }
+
+  /** 渲染引用来源区：按 cid 升序展示引用卡片（编号、资料名称、知识单元标题、原文定位信息、[查看原文]）。 */
+  function renderCitationArea(citations) {
+    var list = sortCitations(citations);
+    citeCardsEl.innerHTML = "";
+    if (!list.length) {
+      citeArea.style.display = "none";
+      return null;
+    }
+    list.forEach(function (item) {
+      var card = document.createElement("div");
+      card.className = "cite-card";
+      card.setAttribute("data-cid", String(item.cid || ""));
+      var head = document.createElement("div");
+      head.className = "card-head";
+      var cidEl = document.createElement("span");
+      cidEl.className = "card-cid";
+      cidEl.textContent = "[" + String(item.cid || "") + "]";
+      var materialEl = document.createElement("span");
+      materialEl.className = "card-material";
+      materialEl.textContent = "资料名称：" + String(item.material_title || "");
+      var viewBtn = document.createElement("button");
+      viewBtn.type = "button";
+      viewBtn.className = "btn-default";
+      viewBtn.textContent = "查看原文";
+      viewBtn.addEventListener("click", function () {
+        // 点击 [查看原文]：按当前卡片 cid 找到引用数据打开弹层
+        var target = null;
+        state.citations.forEach(function (c) {
+          if (Number(c.cid || 0) === Number(item.cid || 0)) { target = c; }
+        });
+        openModal(target || item);
+      });
+      head.appendChild(cidEl);
+      head.appendChild(materialEl);
+      head.appendChild(viewBtn);
+      var unitLine = document.createElement("div");
+      unitLine.className = "card-line";
+      unitLine.textContent = "知识单元标题：" + String(item.unit_title || "");
+      var originLine = document.createElement("div");
+      originLine.className = "card-origin";
+      originLine.textContent = "原文定位信息：" + String(item.origin || "");
+      card.appendChild(head);
+      card.appendChild(unitLine);
+      card.appendChild(originLine);
+      citeCardsEl.appendChild(card);
+    });
+    citeArea.style.display = "block";
+    return list;
+  }
+
+  /** 滚动到指定 cid 的引用卡片并短暂高亮（点击正文 [n] 编号时调用）。 */
+  function scrollToCitation(cid) {
+    var cards = citeCardsEl.querySelectorAll(".cite-card");
+    for (var i = 0; i < cards.length; i++) {
+      var card = cards[i];
+      if (Number(card.getAttribute("data-cid") || 0) === Number(cid)) {
+        cards.forEach(function (c) { c.className = "cite-card"; });
+        card.className = "cite-card highlight";
+        if (typeof card.scrollIntoView === "function") {
+          card.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+        return;
+      }
+    }
+  }
+
+  /**
+   * 渲染提示消息区（模块 4 页内预留函数，模块 5 定义输入与文案规则）。
+   * 入参：done 事件对象；函数内部读取 done.message（{type, text} 或 null）。
+   * 规则：三种提示互斥（资料不足 / 超出知识库范围 / 资料冲突），同一时刻只展示一种；
+   *       message 为空或 type 非法时按默认“资料不足”提示渲染；不展示引用来源卡片。
+   */
+  function renderAbstainMessage(done) {
+    var message = done && typeof done === "object" ? done.message : null;
+    var type = message && message.type ? String(message.type) : "资料不足";
+    if (!ABSTAIN_TITLES[type]) {
+      // 非法类型回退默认“资料不足”提示（模块 5 §5.4 兜底口径）
+      type = "资料不足";
+    }
+    var text = message && message.text ? String(message.text) : "";
+    if (!text) {
+      // message.text 为空时用原型 07 默认占位文案兜底
+      text = ABSTAIN_DEFAULT_TEXTS[type];
+    }
+    promptTitleEl.textContent = ABSTAIN_TITLES[type];
+    promptTextEl.textContent = text;
+    promptArea.style.display = "block";
+  }
+
+  /** 在答案区显示错误提示（不展示引用来源区与提示消息区）。 */
+  function showAnswerError(text) {
+    answerBox.innerHTML = "";
+    var errEl = document.createElement("div");
+    errEl.className = "error-text";
+    errEl.textContent = text || "服务异常，请稍后重试";
+    answerBox.appendChild(errEl);
+  }
+
+  /** 答案区展示当前累计正文（流式逐步追加；生成中在末尾显示“正在生成……”）。 */
+  function renderStreamingAnswer(generating) {
+    var html = state.answerText
+      ? renderAnswerHtml(state.answerText)
+      : '<span class="placeholder">正在准备回答……</span>';
+    answerBox.innerHTML = html;
+    if (generating) {
+      var genEl = document.createElement("div");
+      genEl.className = "generating";
+      genEl.textContent = "正在生成……";
+      answerBox.appendChild(genEl);
+    }
+  }
+
+  /** 按错误码取中文提示（后端 message 优先，其次按既有错误码映射兜底）。 */
+  function errorTextFor(code, message) {
+    if (message) { return String(message); }
+    var key = Number(code || 0);
+    return ERROR_TEXT_BY_CODE[key] || "服务异常，请稍后重试";
+  }
+
+  /** 重置上一轮结果：清空答案/引用/提示/弹层（单轮问答不保留上一轮上下文）。 */
+  function resetResultArea() {
+    state.answerText = "";
+    state.citations = [];
+    state.abstained = false;
+    clearCitationArea();
+    clearPromptArea();
+    closeModal();
+  }
+
+  /** 处理 done 事件：按 abstained 与引用有无切换展示（SPEC §2 结果展示状态机）。 */
+  function handleDone(done) {
+    var abstained = !!(done && done.abstained);
+    state.abstained = abstained;
+    var answer = (done && done.answer) || {};
+    if (!state.answerText && answer.text) {
+      // 兜底：若流式正文为空（如缓存回放或特殊分支），用 done.answer.text 补全
+      state.answerText = String(answer.text || "");
+    }
+    renderStreamingAnswer(false);
+    if (abstained) {
+      // 拒答：不展示引用来源区/原文弹层，按 done.message 渲染提示消息区（模块 5 规则）
+      clearCitationArea();
+      closeModal();
+      renderAbstainMessage(done);
+      return;
+    }
+    // 正常回答：隐藏提示消息区；有引用时渲染引用来源区，无引用时隐藏引用来源区
+    clearPromptArea();
+    if (state.citations.length) {
+      renderCitationArea(state.citations);
+    } else {
+      clearCitationArea();
+    }
+  }
+
+  /** 处理 error 事件/HTTP 错误：答案区显示中文错误提示，不展示引用来源区与提示消息区。 */
+  function handleError(code, message) {
+    clearCitationArea();
+    clearPromptArea();
+    closeModal();
+    showAnswerError(errorTextFor(code, message));
+  }
+
+  /** 解析一个 SSE 事件块（event: 行 + data: 行，多行 data 以换行拼接），返回 {event, data} 或 null。 */
+  function parseSseBlock(block) {
+    var lines = String(block || "").split(/\r?\n/);
+    var eventName = "";
+    var dataLines = [];
+    lines.forEach(function (line) {
+      if (!line || line.charAt(0) === ":") { return; }
+      if (line.indexOf("event:") === 0) {
+        eventName = line.slice(6).trim();
+      } else if (line.indexOf("data:") === 0) {
+        dataLines.push(line.slice(5).replace(/^ /, ""));
+      }
+    });
+    if (!eventName) { return null; }
+    var raw = dataLines.join("\n");
+    var data = {};
+    if (raw) {
+      try {
+        data = JSON.parse(raw);
+      } catch (e) {
+        // data 非 JSON：忽略该事件（协议应始终为 JSON）
+        return null;
+      }
+    }
+    return { event: eventName, data: data };
+  }
+
+  /** 分发单个 SSE 事件到页面状态机。 */
+  function dispatchSseEvent(evt) {
+    if (!evt) { return; }
+    var data = evt.data || {};
+    if (evt.event === "meta") {
+      // meta 在 route 之后送达：显示问题气泡并清空旧结果（meta 之前不追加正文）
+      userQuestionEl.textContent = state.question;
+      userBubbleEl.style.display = "block";
+      resetResultArea();
+      renderStreamingAnswer(true);
+    } else if (evt.event === "delta") {
+      // delta：流式逐段追加回答正文
+      state.answerText += String(data.text || "");
+      renderStreamingAnswer(true);
+    } else if (evt.event === "citation") {
+      // citation：生成结束后一次性送达，暂存引用列表（done 时按 abstained 决定是否渲染）
+      state.citations = Array.isArray(data.citations) ? data.citations.slice() : [];
+    } else if (evt.event === "done") {
+      handleDone(data);
+    } else if (evt.event === "error") {
+      handleError(data.code, data.message);
+    }
+  }
+
+  /** 读取并处理 SSE 流（ReadableStream 分块解码，处理跨包半行与跨包事件块）。 */
+  function consumeSseStream(reader) {
+    var decoder = new TextDecoder("utf-8");
+    var buffer = "";
+    return reader.read().then(function pump(result) {
+      if (result.done) {
+        buffer += decoder.decode();
+        // 收尾：处理缓冲区剩余的最后一块
+        var restBlocks = buffer.split(/\r?\n\r?\n/);
+        restBlocks.forEach(function (block) {
+          if (block && block.trim()) { dispatchSseEvent(parseSseBlock(block)); }
+        });
+        return null;
+      }
+      // 流式解码（不设 stream:true 时 UTF-8 跨块字符可能被截断，这里手动使用 stream 模式）
+      buffer += decoder.decode(result.value, { stream: true });
+      var blocks = buffer.split(/\r?\n\r?\n/);
+      // 最后一段可能不完整（跨包半行/半块），留在缓冲区等待下一块
+      buffer = blocks.pop() || "";
+      blocks.forEach(function (block) {
+        if (block && block.trim()) { dispatchSseEvent(parseSseBlock(block)); }
+      });
+      return reader.read().then(pump);
+    });
+  }
+
+  /** 发起一次单轮提问（POST /api/qa/ask，SSE 流式）。 */
+  function submitQuestion(raw) {
+    var question = validateQuestion(raw);
+    if (question === null) { return; }
+    if (state.busy) { return; }
+
+    // 进入生成中状态：清空旧结果、显示问题气泡、按钮置灰（meta 到达前即展示问题与生成中占位）
+    state.question = question;
+    resetResultArea();
+    userQuestionEl.textContent = question;
+    userBubbleEl.style.display = "block";
+    renderStreamingAnswer(true);
+    setBusy(true);
+
+    var controller = null;
+    try {
+      controller = typeof AbortController === "function" ? new AbortController() : null;
+    } catch (e) {
+      controller = null;
+    }
+    state.controller = controller;
+
+    var fetchOptions = {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question: question }),
+      cache: "no-store"
+    };
+    if (controller) { fetchOptions.signal = controller.signal; }
+
+    fetch("/api/qa/ask", fetchOptions)
+      .then(function (resp) {
+        var contentType = String(resp.headers.get("Content-Type") || "");
+        if (!resp.ok || contentType.indexOf("text/event-stream") < 0) {
+          // HTTP 非 200（4001/4002）等：读取 JSON 错误体并在答案区显示对应中文错误
+          return resp.json().then(function (body) {
+            var code = body && body.code ? body.code : (resp.status === 429 ? 4002 : 4001);
+            var message = body && body.message ? body.message : "";
+            handleError(code, message);
+            return null;
+          }).catch(function () {
+            handleError(resp.status === 429 ? 4002 : (resp.status >= 500 ? 4005 : 4001), "");
+            return null;
+          });
+        }
+        if (!resp.body || typeof resp.body.getReader !== "function") {
+          // 无 ReadableStream 能力：按整段文本解析
+          return resp.text().then(function (text) {
+            text.split(/\r?\n\r?\n/).forEach(function (block) {
+              if (block && block.trim()) { dispatchSseEvent(parseSseBlock(block)); }
+            });
+            return null;
+          });
+        }
+        var reader = resp.body.getReader();
+        return consumeSseStream(reader);
+      })
+      .catch(function (err) {
+        // 网络异常/请求被中断：提示服务异常（若为主动中断则不覆盖已有结果）
+        if (!controller || !controller.signal || !controller.signal.aborted) {
+          handleError(4005, "");
+        }
+      })
+      .then(function () {
+        // 无论成功/错误/异常：退出生成中状态，恢复 [重新提问] 可用
+        state.controller = null;
+        setBusy(false);
+      });
+  }
+
+  /** 安全解码 URL 参数（decodeURIComponent 失败时原样返回）。 */
+  function safeDecode(value) {
+    try {
+      return decodeURIComponent(String(value || ""));
+    } catch (e) {
+      return String(value || "");
+    }
+  }
+
+  /** 读取入口参数 q 与 ask=1：ask=1 且 q 非空时填入输入框并自动提问，随后去掉查询参数。 */
+  function handleEntryParams() {
+    var search = String(window.location.search || "");
+    if (!search || search.charAt(0) !== "?") { return; }
+    var params = {};
+    search.slice(1).split("&").forEach(function (pair) {
+      if (!pair) { return; }
+      var idx = pair.indexOf("=");
+      var key = idx >= 0 ? pair.slice(0, idx) : pair;
+      var val = idx >= 0 ? pair.slice(idx + 1) : "";
+      params[safeDecode(key)] = safeDecode(val.replace(/\+/g, " "));
+    });
+    var q = String(params.q || "").trim();
+    var ask = String(params.ask || "");
+    if (ask === "1" && q) {
+      inputEl.value = q;
+      submitQuestion(q);
+      // 自动提问后用 history.replaceState 去掉查询参数，避免刷新重复提问
+      try {
+        if (window.history && typeof window.history.replaceState === "function") {
+          window.history.replaceState(null, "", window.location.pathname);
+        }
+      } catch (e) {
+        // replaceState 不可用时忽略（不影响本次提问）
+      }
+    }
+  }
+
+  // 事件绑定：点击 [重新提问] 与输入框回车均触发提交；输入时清除旧校验提示
+  reaskBtn.addEventListener("click", function () {
+    if (state.busy) { return; }
+    submitQuestion(inputEl.value);
+  });
+  inputEl.addEventListener("keydown", function (event) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      if (state.busy) { return; }
+      submitQuestion(inputEl.value);
+    }
+  });
+  inputEl.addEventListener("input", function () {
+    showError("");
+  });
+
+  // 弹层关闭：[关闭] 按钮、点击遮罩、Esc 键
+  modalCloseBtn.addEventListener("click", function () {
+    closeModal();
+  });
+  modalMask.addEventListener("click", function (event) {
+    if (event.target === modalMask) { closeModal(); }
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape") { closeModal(); }
+  });
+
+  // 答案区事件委托：点击行内引用编号 [n] → 滚动到对应引用卡片并高亮
+  answerBox.addEventListener("click", function (event) {
+    var target = event.target;
+    if (target && target.className && String(target.className).indexOf("cite-ref") >= 0) {
+      scrollToCitation(target.getAttribute("data-cid"));
+    }
+  });
+
+  // 暴露页内预留函数（模块 5 定义输入与文案规则，模块 4 落地函数体）
+  window.renderAbstainMessage = renderAbstainMessage;
+
+  // 首屏：处理入口参数（ask=1 自动提问）；直接访问 qa.html 时不自动提问
+  handleEntryParams();
+})();
+</script>
+</body>
+</html>
