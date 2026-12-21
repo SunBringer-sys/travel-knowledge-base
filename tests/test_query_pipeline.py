@@ -93,6 +93,8 @@ class FakeRepo:
         self.missed = []
         self.published_units = list(published_units or [])
         self.raise_list_units = False
+        # 模拟回查 KnowledgeUnit 异常（供 Retriever 异常向上抛出用例使用）
+        self.raise_get_units = False
 
     def list_units(self, filters=None, page=1, page_size=10):
         if self.raise_list_units:
@@ -105,6 +107,8 @@ class FakeRepo:
         return self.units.get(chunk_id)
 
     def get_units_by_chunk_ids(self, chunk_ids):
+        if self.raise_get_units:
+            raise RuntimeError("biz_repo down")
         return [self.units[c] for c in chunk_ids if c in self.units]
 
     def get_material(self, material_id, version=None):
@@ -166,6 +170,26 @@ class FakeReranker:
         if self._error:
             raise self._error
         return list(self._result if self._result is not None else list(cands)[:top_n])
+
+
+class FakeEmbeddingGateway:
+    """嵌入网关桩（供真实 Retriever 用例）：embed_query 同时返回 dense 与 sparse。"""
+
+    def embed_query(self, text):
+        return {"dense": [0.1, 0.2], "sparse": {"浦东": 0.5}}
+
+
+class FakeVectorStore:
+    """向量库桩（供真实 Retriever 用例）：返回 Milvus 行字段（只含行字段 + score）。"""
+
+    def __init__(self, rows=None):
+        self.rows = list(rows or [{"chunk_id": "chk_1", "doc_id": "mat_1", "score": 0.9}])
+
+    def search_dense(self, query_vector, k, filters=None):
+        return list(self.rows)
+
+    def search_sparse(self, query_sparse, k, filters=None):
+        return list(self.rows)
 
 
 class FakeContextBuilder:
@@ -675,6 +699,120 @@ def test_score_source_rerank_uses_rerank_score(env):
     trace = env["store"].traces[-1]
     gen_ev = [ev for ev in trace.events if ev.step == "generate"][0]
     assert gen_ev.output["abstain"]["best_score"] == 0.1
+
+
+def test_score_source_rerank_when_rerank_fails_falls_back_to_dense_max(env):
+    """score_source=rerank 但重排失败降级：不得用 RRF 融合分（≈0.016）比较阈值，应走 dense_max 正常作答。"""
+    set_settings(Settings({"abstain.threshold": 0.25, "abstain.score_source": "rerank", "rerank.enabled": True}))
+    # 重排抛异常 → 降级为融合序（ranked[0].score 为 RRF 融合分 ≈1/61）；dense 相似度 0.9 ≥ 0.25 应正常回答
+    reranker = FakeReranker(error=GatewayError(5005, "rerank 不可用"))
+    generator = FakeGenerator()
+    _register_defaults(
+        reranker=reranker, generator=generator,
+        dense=FakeRetriever([_scored("chk_1", score=0.9, source="dense")]),
+        sparse=FakeRetriever([_scored("chk_1", score=0.8, source="sparse")]),
+    )
+    cbs = FakeCallbacks()
+    result = query_pipeline.ask(_query(), cbs, record_id="qa_1", trace_id="trc_1")
+    # 不触发阈值拒答，正常生成结束
+    assert result.error is None and result.abstained is False
+    assert len(generator.calls) == 1
+    assert result.answer.text == "可乘地铁 2 号线 [1]。"
+    assert "citation" in [e[0] for e in cbs.events]
+    # rerank 事件 error 非空（降级记录）
+    trace = env["store"].traces[-1]
+    rr_ev = [ev for ev in trace.events if ev.step == "rerank"][0]
+    assert rr_ev.error == "GatewayError" and rr_ev.output.get("degraded") is True
+
+
+# ======================================================================
+# Retriever 异常向上抛出（不再吞成空结果）
+# ======================================================================
+def test_retriever_biz_repo_error_both_lanes_returns_5005_no_missed(env):
+    """真实 Retriever 的 get_units_by_chunk_ids 抛错 + dense/sparse 两路都抛 → error 5005、不写 MissedQuestion。"""
+    from rag.components.retriever import DenseRetriever, SparseRetriever
+
+    env["repo"].raise_get_units = True   # 回查 KnowledgeUnit 异常：Retriever 应向上抛出
+    dense = DenseRetriever(embedding_gateway=FakeEmbeddingGateway(), vector_store=FakeVectorStore(),
+                           biz_repo=env["repo"])
+    sparse = SparseRetriever(embedding_gateway=FakeEmbeddingGateway(), vector_store=FakeVectorStore(),
+                             biz_repo=env["repo"])
+    _register_defaults(dense=dense, sparse=sparse)
+    cbs = FakeCallbacks()
+    result = query_pipeline.ask(_query(), cbs, record_id="qa_1", trace_id="trc_1")
+    assert result.error is not None and result.error["code"] == 5005
+    assert result.abstained is True and result.hit_material is False
+    assert env["repo"].missed == []                 # 依赖失败不写 MissedQuestion
+    trace = env["store"].traces[-1]
+    steps = {ev.step: ev for ev in trace.events}
+    assert steps["recall:dense"].error == "RuntimeError"
+    assert steps["recall:sparse"].error == "RuntimeError"
+
+
+def test_retriever_biz_repo_error_single_lane_uses_other_lane(env):
+    """仅 dense 路回查抛错 → 该路丢、recall:dense 记 error；用 sparse 结果正常回答。"""
+    from rag.components.retriever import DenseRetriever
+
+    env["repo"].raise_get_units = True
+    dense = DenseRetriever(embedding_gateway=FakeEmbeddingGateway(), vector_store=FakeVectorStore(),
+                           biz_repo=env["repo"])
+    sparse = FakeRetriever([_scored("chk_1", score=0.7, source="sparse")])
+    generator = FakeGenerator()
+    _register_defaults(dense=dense, sparse=sparse, generator=generator)
+    result = query_pipeline.ask(_query(), FakeCallbacks(), record_id="qa_1", trace_id="trc_1")
+    assert result.error is None and result.abstained is False
+    assert len(generator.calls) == 1
+    trace = env["store"].traces[-1]
+    steps = {ev.step: ev for ev in trace.events}
+    assert steps["recall:dense"].error == "RuntimeError"
+    assert steps["recall:sparse"].error is None
+
+
+# ======================================================================
+# 耗时统计补记：生成器自报拒答 / direct 两分支 / 缓存回放
+# ======================================================================
+def test_timing_recorded_for_generator_self_abstain_direct_and_cache_replay(env):
+    """耗时统计在各收尾分支（生成器自报拒答、direct、缓存回放）均会更新 count。"""
+
+    class DirectRouter:
+        """直答路由桩（本期不启用，仅用于覆盖 _short_circuit_direct 两分支的耗时统计）。"""
+
+        def route(self, q, subs):
+            return RoutePlan(strategy="direct", lanes=["dense", "sparse"], k_per_lane=20,
+                             top_n=5, token_budget=4000)
+
+    # 1) 生成器自报拒答
+    _register_defaults(generator=FakeGenerator(text="资料不足提示", abstained=True))
+    result = query_pipeline.ask(_query("问题一"), FakeCallbacks(), record_id="qa_1", trace_id="trc_1")
+    assert result.abstained is True
+    assert tracer.get_timing_stats()["count"] == 1
+
+    # 2) direct 正常分支（枚举保留，由路由返回 strategy=direct 触发）
+    _register_defaults(router=DirectRouter(), generator=FakeGenerator())
+    result2 = query_pipeline.ask(_query("问题二"), FakeCallbacks(), record_id="qa_2", trace_id="trc_2")
+    assert result2.abstained is False and result2.strategy == "direct"
+    assert tracer.get_timing_stats()["count"] == 2
+
+    # 2b) direct 拒答分支
+    class DirectAbstainGenerator(FakeGenerator):
+        """直答返回拒答的生成器桩（覆盖 direct 拒答分支）。"""
+
+        def answer_directly(self, q):
+            self.calls.append(("direct", q.text))
+            return Answer(text="资料不足提示", citations=[], abstained=True, trace_id="")
+
+    _register_defaults(router=DirectRouter(), generator=DirectAbstainGenerator())
+    result3 = query_pipeline.ask(_query("问题三"), FakeCallbacks(), record_id="qa_3", trace_id="trc_3")
+    assert result3.abstained is True and result3.strategy == "direct"
+    assert tracer.get_timing_stats()["count"] == 3
+
+    # 3) 缓存命中回放同样计入耗时统计
+    cache_mod.init_cache(capacity=32, enabled=True)
+    _register_defaults(generator=FakeGenerator())
+    first = query_pipeline.ask(_query("缓存问题"), FakeCallbacks(), record_id="qa_4", trace_id="trc_4")
+    assert first.cached is False and tracer.get_timing_stats()["count"] == 4
+    second = query_pipeline.ask(_query("缓存问题"), FakeCallbacks(), record_id="qa_5", trace_id="trc_5")
+    assert second.cached is True and tracer.get_timing_stats()["count"] == 5
 
 
 # ======================================================================

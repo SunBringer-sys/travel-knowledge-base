@@ -6,7 +6,10 @@
     与召回参数（lanes / k_per_lane / top_n / token_budget）；
   - 默认（P0）：`strategy="retrieve"`、`lanes=["dense","sparse"]`、
     `k_per_lane=20`、`top_n=5`、`token_budget=4000`（D12，可配置、待评测校准）；
-  - 支持显式配置（`route.strategy`）或关键词触发 `abstain` 分支（`route.abstain_keywords`）；
+  - 只读取已登记配置：默认 `retrieve`，召回参数仅取 `retrieval.k_per_lane` /
+    `retrieval.top_n` / `retrieval.token_budget`（SPEC T10）；不再读取未登记的
+    `route.strategy` / `route.abstain_keywords` / `route.lanes`；
+  - 支持显式构造参数（`strategy` / `abstain_keywords`）指定 `abstain` 分支（默认不启用）；
   - `direct` / `clarify` 本期默认不启用（T10），枚举保留在 `contracts/models.py`。
 
 边界：本组件只 import `rag.contracts.models` 与 `rag.infra.config`，不 import 其他组件。
@@ -14,7 +17,6 @@
 from typing import Any, Optional
 
 from rag.contracts.models import (
-    ROUTE_STRATEGIES,
     STRATEGY_ABSTAIN,
     STRATEGY_RETRIEVE,
     Query,
@@ -32,7 +34,7 @@ DEFAULT_TOKEN_BUDGET = 4000
 
 
 class RuleRouter:
-    """规则路由器：默认 retrieve + D12 参数；支持显式配置/关键词触发 abstain。"""
+    """规则路由器：默认 retrieve + D12 参数；构造参数可显式指定 strategy / abstain_keywords。"""
 
     def __init__(
         self,
@@ -43,8 +45,8 @@ class RuleRouter:
         """初始化路由器。
 
         参数：
-            strategy: 显式指定策略（仅 retrieve / abstain 本期生效；None 时读配置 route.strategy）
-            abstain_keywords: 触发 abstain 的关键词列表（None 时读配置 route.abstain_keywords）
+            strategy: 显式指定策略（仅 retrieve / abstain 本期生效；不从配置读取）
+            abstain_keywords: 触发 abstain 的关键词列表（仅构造注入；不从配置读取）
             settings: 可注入配置对象；None 时取当前配置
         """
         self._strategy = strategy
@@ -55,44 +57,34 @@ class RuleRouter:
         """获取配置对象（注入优先）。"""
         return self._settings if self._settings is not None else get_settings()
 
-    def _resolve_strategy(self, question: str, settings: Any) -> str:
-        """确定路由策略：显式配置 > 关键词触发 > 默认 retrieve。
+    def _resolve_strategy(self, question: str) -> str:
+        """确定路由策略：显式构造参数 > 关键词触发 > 默认 retrieve。
 
-        说明（T10 默认口径）：direct / clarify 本期不启用；仅 retrieve / abstain 生效。
+        说明（T10 默认口径）：direct / clarify 本期不启用；仅 retrieve / abstain 生效；
+        只读构造参数，不读取未登记的 route.* 配置项。
         """
         explicit = self._strategy
-        if explicit is None:
-            explicit = settings.get("route.strategy")
-        if explicit is not None and str(explicit) in ROUTE_STRATEGIES:
-            if str(explicit) in (STRATEGY_RETRIEVE, STRATEGY_ABSTAIN):
-                return str(explicit)
+        if explicit is not None and str(explicit) in (STRATEGY_RETRIEVE, STRATEGY_ABSTAIN):
+            return str(explicit)
         keywords = self._abstain_keywords
-        if keywords is None:
-            keywords = settings.get("route.abstain_keywords")
         if isinstance(keywords, str):
             keywords = [k for k in keywords.split(",") if k.strip()]
         if keywords:
             text = str(question or "")
             for kw in keywords:
                 if str(kw).strip() and str(kw).strip() in text:
-                    # 问题命中配置的 abstain 关键词 → 直接拒答
+                    # 问题命中构造注入的 abstain 关键词 → 直接拒答
                     return STRATEGY_ABSTAIN
         # 默认 retrieve（T10）
         return STRATEGY_RETRIEVE
 
     def route(self, q: Query, subs: list[SubQuery]) -> RoutePlan:
-        """生成路由计划 → RoutePlan（默认 retrieve + D12 参数）。"""
+        """生成路由计划 → RoutePlan（默认 retrieve + D12 参数，lanes 固定 ["dense","sparse"]）。"""
         settings = self._get_settings()
-        strategy = self._resolve_strategy(getattr(q, "text", ""), settings)
-        # 召回路线：默认 ["dense","sparse"]；允许配置 route.lanes 覆盖（过滤非法值）
-        lanes_cfg = settings.get("route.lanes")
-        if isinstance(lanes_cfg, (list, tuple)) and lanes_cfg:
-            lanes = [str(x) for x in lanes_cfg if str(x) in ("dense", "sparse")]
-        else:
-            lanes = list(DEFAULT_LANES)
-        if not lanes:
-            lanes = list(DEFAULT_LANES)
-        # D12 默认参数（可配置、待评测校准）
+        strategy = self._resolve_strategy(getattr(q, "text", ""))
+        # 召回路线：固定默认 ["dense","sparse"]（SPEC T10，不读取未登记的 route.lanes）
+        lanes = list(DEFAULT_LANES)
+        # D12 默认参数（仅读取已登记的 retrieval.* 配置，可配置、待评测校准）
         k_per_lane = settings.get_int("retrieval.k_per_lane", DEFAULT_K_PER_LANE)
         top_n = settings.get_int("retrieval.top_n", DEFAULT_TOP_N)
         token_budget = settings.get_int("retrieval.token_budget", DEFAULT_TOKEN_BUDGET)

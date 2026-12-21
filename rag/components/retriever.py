@@ -100,17 +100,14 @@ class _BaseRetriever:
         if not rows:
             return []
         chunk_ids = [str(r.get("chunk_id") or "") for r in rows if r.get("chunk_id")]
+        # 回查适用于全部行；若批量回查异常，向上抛出，由编排层 query_pipeline._recall_lanes 的 _run 局部化处理
+        # （单路记 recall:<lane> error，两路都失败 → all_failed → 5005），不在此吞成空结果（否则会误判为“无候选”拒答）
+        units = self._get_repo().get_units_by_chunk_ids(chunk_ids) if chunk_ids else []
         units_by_chunk: dict = {}
-        if chunk_ids:
-            try:
-                units = self._get_repo().get_units_by_chunk_ids(chunk_ids) or []
-            except Exception as exc:
-                logger.warning("召回回查 KnowledgeUnit 失败：%s" % type(exc).__name__)
-                units = []
-            for unit in units:
-                cid = str(unit.get("chunk_id") or "")
-                if cid:
-                    units_by_chunk[cid] = unit
+        for unit in (units or []):
+            cid = str(unit.get("chunk_id") or "")
+            if cid:
+                units_by_chunk[cid] = unit
         result: list[ScoredChunk] = []
         rank = 0
         for row in rows:

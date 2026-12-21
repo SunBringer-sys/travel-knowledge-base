@@ -225,8 +225,14 @@ def _version_snapshot(repo: Any) -> Optional[str]:
 
 
 def _cache_key(query: Query, version_snapshot: str, settings: Any) -> str:
-    """构造查询结果缓存键：`tenant|acl|资料版本快照|model_version|问题文本（规范化）`。"""
-    model_version = str(settings.get("embedding.model_version") or "")
+    """构造查询结果缓存键：`tenant|acl|资料版本快照|model_version|问题文本（规范化）`。
+
+    默认口径（待确认）：model_version 段拼上生成模型 `embedding.model_version + "|" + llm.model`，
+    使生成模型变更时查询结果缓存自然失效（总纲 8.1 默认口径，待确认）。
+    """
+    embedding_version = str(settings.get("embedding.model_version") or "")
+    llm_model = str(settings.get("llm.model") or "")
+    model_version = embedding_version + "|" + llm_model
     tenant = "default"
     return build_query_result_key(tenant, getattr(query, "acl", None) or ["public"],
                                   version_snapshot, model_version, getattr(query, "text", ""))
@@ -476,10 +482,12 @@ def _replay_cache(
     trace_id: str,
     trace: Trace,
     asked_at: str,
+    started_all: float,
 ) -> QueryResult:
     """缓存命中回放：meta(cached=true) → delta → citation → done（不执行 route/召回/生成）。
 
-    仍写一条新 QaRecord（新 record_id/trace_id），新 Trace 复用快照 events 并标注 cached=true。
+    仍写一条新 QaRecord（新 record_id/trace_id），新 Trace 复用快照 events 并标注 cached=true；
+    started_all 由 ask 传入，用于收尾时更新本次问答的耗时统计。
     """
     strategy = str(snapshot.get("strategy") or STRATEGY_RETRIEVE)
     lanes = list(snapshot.get("lanes") or list(DEFAULT_LANES))
@@ -503,7 +511,6 @@ def _replay_cache(
             elapsed_ms=ev.get("elapsed_ms") or 0,
             error=ev.get("error"),
         )
-    _replay_started = start_timer()
     # 缓存命中标记（旁路属性，便于观测；不改变契约字段）
     try:
         setattr(trace, "cached", cached_flag)
@@ -545,6 +552,7 @@ def _replay_cache(
         emit_citation=True,       # emit 条件内部判断 abstained/明细为空
         lanes=lanes,
         cache_key=None,
+        timing_ms=elapsed_ms(started_all),   # 缓存回放同样计入耗时统计
     )
 
 
@@ -587,6 +595,7 @@ def ask(query: Query, callbacks: Any = None, *, record_id: str = "", trace_id: s
                 result = _replay_cache(
                     snapshot=hit, query=query, callbacks=callbacks,
                     record_id=record_id, trace_id=trace_id, trace=trace, asked_at=asked_at,
+                    started_all=started_all,
                 )
                 return result
 
@@ -754,9 +763,11 @@ def ask(query: Query, callbacks: Any = None, *, record_id: str = "", trace_id: s
 
         # ---------------- 拒答判定（模块 5 规则） ----------------
         hit_material = bool(fused)
+        # 重排是否真正生效：启用 + 未降级/异常 + 有融合候选（仅真正生效时才允许用重排分判阈值）
+        rerank_applied = bool(rerank_enabled and not rerank_error and fused)
         best_score, score_chunk_id, score_category = _abstain_score(
-            settings=settings, lane_results=lane_results, ranked=ranked, rerank_enabled=rerank_enabled,
-            repo=repo,
+            settings=settings, lane_results=lane_results, ranked=ranked,
+            rerank_applied=rerank_applied, repo=repo,
         )
         threshold = settings.get_float("abstain.threshold", DEFAULT_ABSTAIN_THRESHOLD)
         no_candidate = not fused
@@ -839,6 +850,7 @@ def ask(query: Query, callbacks: Any = None, *, record_id: str = "", trace_id: s
                 citations_detail=[], message=message, strategy=strategy, cached=False,
                 error=None, asked_at=asked_at, write_missed=True, category_code=score_category,
                 emit_citation=False, lanes=lanes, cache_key=cache_key,
+                timing_ms=elapsed_ms(started_all),   # 生成器自报拒答同样计入耗时统计
             )
 
         # 引用明细：经 biz_repo 只读回查组装（仅非拒答；按 cid 升序）
@@ -970,19 +982,21 @@ def _recall_lanes(lanes: list, sub: SubQuery, k: int, trace: Trace) -> dict:
     return {"results": ordered_results, "errors": ordered_errors}
 
 
-def _abstain_score(settings: Any, lane_results: dict, ranked: list, rerank_enabled: bool, repo: Any) -> tuple:
+def _abstain_score(settings: Any, lane_results: dict, ranked: list, rerank_applied: bool, repo: Any) -> tuple:
     """计算拒答判定用的最高分与最高分命中单元分类。
 
     口径（T3 / 模块 5 T1，默认值、待评测校准）：
       - 阈值作用于召回相似度分 / 重排分（0~1），**不对 RRF 融合分直接比较**；
-      - abstain.score_source=rerank 且已启用重排 → 取重排后 ranked[0].score；
-      - 默认 dense_max → 取 dense 路最高相似度分（dense 路无结果/失败时回退到其它路最高分）；
+      - abstain.score_source=rerank 且重排真正生效（rerank_applied=True，启用且未降级）→ 取重排后 ranked[0].score；
+        重排未启用或失败降级时 ranked[0].score 为 RRF 融合分（≈0.016~0.033），不得用于阈值比较，走 dense_max 分支；
+      - 默认 dense_max → 取 dense 路最高相似度分；dense 路无结果/失败时不按阈值拒答，best_score 保持 None
+        （不回退 sparse 最高分，sparse 分尺度不保证 0~1）；
       - 返回 (best_score, top_chunk_id, top_category_code)；无候选时 best_score=None。
     """
     source = str(settings.get("abstain.score_source") or "dense_max").strip().lower()
     top_chunk_id = ""
     best_score: Optional[float] = None
-    if source == "rerank" and rerank_enabled and ranked:
+    if source == "rerank" and rerank_applied and ranked:
         best_score = float(getattr(ranked[0], "score", 0.0) or 0.0)
         top_chunk_id = str(getattr(getattr(ranked[0], "chunk", None), "chunk_id", "") or "")
     else:
@@ -1091,6 +1105,7 @@ def _short_circuit_direct(*, query: Query, callbacks: Any, record_id: str, trace
             citations_detail=[], message=message, strategy=strategy, cached=False,
             error=None, asked_at=asked_at, write_missed=True, category_code=None,
             emit_citation=False, lanes=lanes, cache_key=cache_key,
+            timing_ms=elapsed_ms(started_all),   # 直答拒答分支计入耗时统计
         )
     else:
         result = _finish_and_persist(
@@ -1099,6 +1114,7 @@ def _short_circuit_direct(*, query: Query, callbacks: Any, record_id: str, trace
             citations_detail=[], message=None, strategy=strategy, cached=False,
             error=None, asked_at=asked_at, write_missed=False, category_code=None,
             emit_citation=False, lanes=lanes, cache_key=cache_key,
+            timing_ms=elapsed_ms(started_all),   # 直答正常分支计入耗时统计
         )
     return result
 
