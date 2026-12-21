@@ -1,0 +1,16 @@
+# 依赖与虚拟环境
+.idea/
+.vscode/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# 运行时数据（概要设计总纲 3.4：data/ 为运行时数据目录，不提交；密钥不入库、不进提交目录）
+data/
+config/.env
+.env
+*.log
+
+# 本地工具配置
+.claude/settings.local.json
