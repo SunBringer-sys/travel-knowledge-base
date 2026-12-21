@@ -87,13 +87,13 @@
 ### 3.1 TravelMaterial 旅游资料（本模块读写）
 
 - 读写字段：`material_id`（PK，系统生成，如 `mat_0001`）、`title`、`category_code`、`description`、`source`、`file_name`、`file_format`、`file_size`、`file_path`、`tenant`、`acl`、`version`、`parse_status`、`parse_error`、`parse_progress`、`parsed_at`、公共审计字段（`created_by/created_at/updated_by/updated_at/is_deleted`）。
-- 默认值：`tenant="default"`、`acl=["public"]`（总纲 D1）；`version="v1"`（上传）/ 递增（重新上传）；`parse_status="待解析"`；`created_by/updated_by="system"`（本期无登录，总纲 2.2）。
+- 默认值：`tenant="default"`、`acl=["public"]`（总纲 D1）；`version="v1"`（上传）/ 递增（重新上传）；`parse_status="待解析"`；`created_by/updated_by="system"`（本期无登录，数据实体设计 2.2）。
 - 枚举：`parse_status` 仅 `待解析` / `解析中` / `解析完成` / `解析失败`。
 
 ### 3.2 ImportJob 导入任务（本模块只读：解析任务展示）
 
 - 使用字段：`job_id`、`job_type`（`parse`/`index`）、`material_id`、`material_version`、`unit_id`（parse 任务为空）、`status`（`待执行`/`执行中`/`成功`/`失败`）、`progress`、`error`、`started_at`、`finished_at`、`elapsed_ms`、`retry_count`、`created_at`、`updated_at`。
-- 本模块只读取 `job_type=parse` 且 `material_id`、`material_version` 对应的任务；写入（创建任务/更新任务状态）归模块 6。
+- 本模块只读取 `job_type=parse` 且 `material_id`、`material_version` 对应的任务；**本模块不直接写 `ImportJob`**，通过模块 6 的 `submit_parse_job(material_id, version)` 投递 parse 任务；`ImportJob` 的创建/更新归模块 6。
 
 ### 3.3 Section 章节（本模块只读，解析产物）
 
@@ -169,7 +169,7 @@
 | 5001 | 文件存储（MinIO）写入失败 |
 | 5002 | 业务库写入失败 |
 
-- **说明**：上传成功后 `parse_status=待解析`，并写入 `ImportJob`（`job_type=parse`、`status=待执行`、`material_id`、`material_version=v1`）。**本模块不把状态置为“解析中”**；解析中/完成/失败由 Worker 后续更新。
+- **说明**：上传成功后 `parse_status=待解析`，本模块不直接写 `ImportJob`，通过模块 6 的 `submit_parse_job(material_id, version)` 投递 parse 任务（`job_type=parse`、`status=待执行`、`material_id`、`material_version=v1`）。**本模块不把状态置为“解析中”**；解析中/完成/失败由 Worker 后续更新。
 
 ### 4.2 资料列表
 
@@ -319,7 +319,7 @@
 }
 ```
 
-- **说明**：同一 `material_id` 下 `version` 递增（`v1 → v2`）；旧版本记录保留；新版本 `parse_status=待解析` 并投递 `ImportJob`（`job_type=parse`、`status=待执行`）。旧版本已发布知识单元自动置 `已下架`、删除旧版本向量、清理缓存，以及新版本解析生成待发布知识单元，均由导入 Worker（模块 6）异步执行；本接口不等待其完成，也不在响应中虚报结果。
+- **说明**：同一 `material_id` 下 `version` 递增（`v1 → v2`）；旧版本记录保留；新版本 `parse_status=待解析`，并通过模块 6 的 `submit_parse_job(material_id, version)` 投递 parse 任务（`job_type=parse`、`status=待执行`）。旧版本已发布知识单元自动置 `已下架`、删除旧版本向量、清理缓存，以及新版本解析生成待发布知识单元，均由导入 Worker（模块 6）异步执行；本接口不等待其完成，也不在响应中虚报结果。
 - **错误码**：2004（资料不存在）、2001/2002/2003（文件格式/大小/编码校验失败，同 4.1）、1002（未选择文件）、5001/5002（存储/业务库失败）。
 
 ### 4.5 供前端使用的辅助数据（只读引用，非本模块接口）
@@ -350,7 +350,7 @@
                                         └──(解析失败)──▶ 解析失败 ──(重新上传新版本)──▶ 待解析 …
 ```
 
-- 上传/重新上传成功：由本模块 API 将新版本记录置 `待解析`，并创建 `ImportJob(job_type=parse, status=待执行)`。
+- 上传/重新上传成功：由本模块 API 将新版本记录置 `待解析`，并调用模块 6 的 `submit_parse_job(material_id, version)` 投递 parse 任务（`job_type=parse`、`status=待执行`）；本模块不直接写 `ImportJob`。
 - `待解析 → 解析中`：由导入 Worker（模块 6）取到任务后置位。
 - `解析中 → 解析完成`：Worker 解析出 `Section` 与 `KnowledgeUnit`（默认 `待发布`）后置位，记录 `parsed_at`。
 - `解析中 → 解析失败`：Worker 记录 `parse_error`（可读原因，如“文件编码无法识别”）。
@@ -360,7 +360,7 @@
 
 1. 管理员在 03 资料详情页点击 [重新上传（生成新版本）] → 进入 02 上传页（带 `material_id`）。
 2. 管理员选择新文件并提交 → 调 `POST /api/materials/{material_id}/reupload`。
-3. 本模块 API：校验 → 写新版本 `TravelMaterial`（`version=v2`、`parse_status=待解析`；旧版本记录保留）→ 写 `ImportJob`（parse、待执行）→ 返回。
+3. 本模块 API：校验 → 写新版本 `TravelMaterial`（`version=v2`、`parse_status=待解析`；旧版本记录保留）→ 调用模块 6 的 `submit_parse_job(material_id, version)` 投递 parse 任务（待执行）→ 返回。
 4. 导入 Worker（模块 6）执行：将旧版本（`v1`）已发布的知识单元置 `已下架`（保留记录），并从 Milvus 删除其向量、清理缓存；再按新版本解析生成新 `Section` 与 `KnowledgeUnit`（`publish_status=待发布`、`source_material_version=v2`）；成功后新版本 `parse_status=解析完成`。
 5. 管理员在 03/02 查看新版本解析结果，在 04/05（模块 2）确认后发布新版本知识单元；`chunk_id` 含文档版本，新旧版本片段互不冲突。
 
@@ -381,7 +381,7 @@
 | 重新上传失败（文件校验失败） | 不生成新版本、旧版本不变，返回 2xxx |
 | 列表筛选无结果 | 返回 `items=[]`、`total=0`；列表页显示空态 |
 | 服务异常/加载失败 | 列表页显示错误态 + [重试]；加载中显示骨架占位 |
-| 并发重复提交 | 前端提交按钮置灰防重复；接口层允许但需保证同一请求只创建一条记录（幂等/防抖，具体实现待 Spec 阶段定）；不新增状态枚举 |
+| 并发重复提交 | 前端提交按钮置灰防重复；接口层允许但需保证同一请求只创建一条记录（幂等/防抖，实现细节在开发阶段定）；不新增状态枚举 |
 
 ## 6. 文件规划
 
@@ -391,7 +391,6 @@
 | -- | ---- | ---- |
 | 前端 | `rag/static/admin.html` | 管理端静态页（与总纲 3.3 对齐、与模块 2 共用）：本模块负责其中的 01 旅游资料列表页、02 资料上传页、03 资料详情页三个视图；原生 HTML/CSS/JS 同页内联，不新增独立静态文件 |
 | 后端 | `rag/api/routes_material.py` | 4 个接口：上传、列表、详情、重新上传；只做协议转换、参数校验、调用编排/仓储；请求/响应模型（Pydantic）可定义在本文件或同目录 `schemas_material.py`（并入本模块 owner） |
-| 后端 | `rag/orchestration/import_pipeline.py` | **只新增/修改“任务投递入口”**：`submit_parse_job(material_id, version)`（写 ImportJob，供本模块 API 调用；具体解析执行归模块 6） |
 | 测试 | `tests/test_routes_material.py` | 4 个接口的参数校验、成功路径、错误码、状态初始值（待解析）单测 |
 | 测试 | `tests/test_material_rules.py` | 上传/重新上传的业务规则单测（版本递增、旧版本保留、投递 parse 任务） |
 
@@ -399,7 +398,7 @@
 
 | 路径 | 归属 | 说明 |
 | ---- | ---- | ---- |
-| `rag/orchestration/import_pipeline.py` 的解析执行部分（Parser/Cleaner/Chunker 调用、解析状态推进） | 模块 6 离线导入链 | 本模块只在投递处新增入口，不改解析实现 |
+| `rag/orchestration/import_pipeline.py` | 模块 6 离线导入链 | 本模块不直接写 `ImportJob`，通过模块 6 的 `submit_parse_job(material_id, version)` 投递 parse 任务；`submit_parse_job` 的 owner 为模块 6；解析执行部分（Parser/Cleaner/Chunker 调用、解析状态推进）同样归模块 6，本模块只调用投递入口 |
 | `rag/components/parser.py`、`cleaner.py`、`chunker.py` | 模块 6 | 解析/清洗/分块执行 |
 | `rag/infra/biz_repo.py`（`TravelMaterial`/`Section`/`KnowledgeUnit`/`ImportJob` 仓储方法） | 模块 8 | 本模块调用仓储方法，不直接写 SQL |
 | `rag/infra/object_store.py` | 模块 8 | 原文件写 MinIO（对象键 `materials/{category_code}/{material_id}/{version}/{filename}`） |
@@ -429,7 +428,7 @@
 
 ### 7.2 接口验收
 
-- [ ] `POST /api/materials/upload`：合法请求返回 `code=0`，`parse_status="待解析"`、`version="v1"`、`job_type="parse"`、`job_status="待执行"`；创建 TravelMaterial 与 ImportJob 记录。
+- [ ] `POST /api/materials/upload`：合法请求返回 `code=0`，`parse_status="待解析"`、`version="v1"`、`job_type="parse"`、`job_status="待执行"`；创建 TravelMaterial 记录，并通过模块 6 `submit_parse_job` 投递 ImportJob 记录。
 - [ ] 上传缺少必填项/分类非五类之一返回 1001；缺文件返回 1002；非法格式返回 2001；空文件/超限返回 2002；非 UTF-8 返回 2003。
 - [ ] `GET /api/materials`：支持 `name`、`category_code`、`parse_status`、`updated_from`、`updated_to`、`page`、`pageSize` 全部筛选；返回 `page/pageSize/total/items`，字段与 4.2 一致；无匹配返回空数组。
 - [ ] `GET /api/materials/{material_id}`：返回 `material`、`latest_parse_job`、`unit_summary`、`units`；不存在的 `material_id` 返回 2004。
