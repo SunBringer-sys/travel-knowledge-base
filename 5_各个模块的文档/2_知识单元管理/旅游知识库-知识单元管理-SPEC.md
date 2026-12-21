@@ -54,7 +54,7 @@
 | T1 | 知识单元切分粒度与字段（PRD 9.2 #8） | 不决定切分细节（由模块 6 解析/分块生成）；字段按数据实体 5.4；默认按总纲 D5/D6：结构感知分块、300~600 token、重叠 10%~15%，`source_locator` 记录标题路径 + 起止行号（PDF 可选时记录页码） | PRD 9.2 #8；数据实体 Q5/Q7；总纲 D5/D6 |
 | T2 | 列表“编号”列展示值 | 默认展示 `unit_id`（如 `unit_0001`）；原型示例 `KU-0001` 为占位文案，不代表真实编号规则 | 原型 04 |
 | T3 | 索引任务投递入口的名称与签名（本模块不直接写 `ImportJob`） | 默认由模块 6 `import_pipeline.py` 提供 `submit_index_job(unit_id)`（读该单元 `material_id`/`source_material_version`，写 `ImportJob`：`job_type=index`、`unit_id`、`status=待执行`），本模块只调用；最终签名以模块 6 Spec 为准 | 总纲 4.4、5.2.2；拆分清单模块 6 |
-| T4 | 下架清理 Milvus 向量与缓存的执行方式与任务表达 | 默认：下架 API 置 `已下架` 后，通过模块 6 投递一条 `job_type=index` 的清理任务（`status=待执行`，不新增 `job_type` 枚举），Worker 按 `chunk_id` 删除 Milvus 向量行并清理缓存；查询链同时以 `publish_status=已发布` 兜底过滤 | 总纲 5.2.3、D10；数据实体 Q11 |
+| T4 | 下架清理 Milvus 向量与缓存的执行方式与任务表达 | 默认：下架 API 置 `已下架` 后，调用模块 6 投递入口 `submit_cleanup_job(unit_id)`（同属模块 6，以模块 6 Spec 为准）投递一条 `job_type=index` 的清理任务（`status=待执行`，不新增 `job_type` 枚举），Worker 按 `chunk_id` 删除 Milvus 向量行并清理缓存；查询链同时以 `publish_status=已发布` 兜底过滤 | 总纲 5.2.3、D10；数据实体 Q11 |
 | T5 | 已下架知识单元是否允许重新发布 | 默认不允许：`已下架` 无 [发布] 入口；如需重新上线，走资料重新上传生成新版本，解析出新的待发布单元后再发布 | PRD 5.1.2；总纲 5.2.2（“校验 `publish_status=待发布`”） |
 | T6 | 同一单元重复点击发布 / 已有进行中的索引任务时的处理 | 默认：若该单元存在 `job_type=index` 且 `status ∈ {待执行, 执行中}` 的任务，返回 `3004` 并提示“索引任务进行中，请稍候”，不重复投递；前端按钮置灰防重复点击 | 未拍板，默认值 |
 | T7 | 索引写入失败后的重试方式（数据实体 Q13） | 默认：失败保持 `待发布`、`ImportJob.error` 记录原因；管理员重新点击 [发布] 时新建一条 `index` 任务（不原地改旧任务状态除外） | 数据实体 Q13；总纲 5.2.2 第 5 步 |
@@ -85,7 +85,7 @@
 | 04 | 列表区 | 列：编号（`unit_id`）、标题、来源资料、分类、版本（`source_material_version`）、发布状态（标签 + 行内“索引任务：待执行/执行中/成功/失败（可重试）”轻提示，取该单元最近一条 `job_type=index` 任务）、更新时间、`chunk_id`（空显示“—（空）”，有值截断展示）、操作；分页（总数、上一页/页码/下一页）；空态（暂无符合条件的知识单元，可调整筛选条件）；加载态（骨架占位）；错误态（加载失败 + [重试]） | 操作按状态：待发布 → [发布]、[查看]；已发布 → [下架]、[查看]；已下架 → [查看]；来源资料列名称可点击 → 03 资料详情页；[查看] → 05 知识单元详情页；[发布]/[下架] 留在当前页更新状态（不跳页） |
 | 04 | 状态与操作反馈示例（页面标注区） | 发布动作（点击 [发布] 只投递索引任务，保持“待发布”、`chunk_id` 为空；Milvus 写入成功才置“已发布”、生成 `chunk_id`、记录 `published_at`；失败保持“待发布”可重试）；下架动作（点击 [下架] → 二次确认弹层 → 置“已下架”、保留记录、删除 Milvus 向量并清理缓存、用户端不再检索与引用）；空态 / 错误态 | 说明性内容；下架须二次确认 |
 | 05 知识单元详情页 | 页头 | 标题（知识单元标题）+ 当前状态；操作：[← 返回知识单元列表] + 按状态只显示一个：[发布]（`待发布`）或 [下架]（`已发布`）；`已下架` 只显示 [← 返回知识单元列表] | 返回 04；[发布] 调发布接口（留在当前页刷新）；[下架] 先弹二次确认弹层，确认后调下架接口（留在当前页刷新） |
-| 05 | 基本信息 | 编号（`unit_id`）、标题（`title`）、分类（`category_code` + 中文名）、发布状态（`publish_status`）、来源资料（`source_material_id` + 资料名称，可点击跳资料详情页）、来源版本（`source_material_version`，**只在此处出现一处**）、来源资料ID（`source_material_id`）、来源 Section（`source_section_id`，标题路径）、原文定位信息（`source_locator`）、单元 ID（`unit_id`）、`chunk_id`（待发布为空；发布并写入索引成功后生成）、发布时间（`published_at`，发布成功后记录）、更新时间（`updated_at`）、面包屑（`breadcrumb`） | 只读；来源资料名称可点击 → 03 资料详情页 |
+| 05 | 基本信息 | 编号（`unit_id`）、标题（`title`）、分类（`category_code` + 中文名）、发布状态（`publish_status`）、来源资料（`source_material_id` + 资料名称，可点击跳资料详情页）、来源版本（`source_material_version`，**只在此处出现一处**）、来源资料ID（`source_material_id`）、来源 Section（`source_section_id`，标题路径）、原文定位信息（`source_locator`）、单元 ID（`unit_id`）、`chunk_id`（待发布为空；发布并写入索引成功后生成）、发布时间（`published_at`，发布成功后记录）、更新时间（`updated_at`）、面包屑（`breadcrumb`）；其中“编号”与“单元 ID”同为 `unit_id`（同值，原型如此保留） | 只读；来源资料名称可点击 → 03 资料详情页 |
 | 05 | 知识内容区 | 知识单元 `content` 正文（只读，不提供编辑入口）；提示“内容必须与来源资料一致；用于回答引用来源展示” | 只读 |
 | 05 | 来源资料与原文定位区 | 来源资料（名称 + 跳转提示）｜ 来源 Section（`section_id`）｜ 定位（`source_locator`：标题路径 + 行号，PDF 可选时含页码）；提示“来源资料或原文定位信息为引用来源展示依据；不可为空（由资料解析生成）” | 来源资料可点击 → 03 资料详情页 |
 | 05 | 状态与操作说明区（页面标注区） | 三种状态示例（按当前状态只显示一种）：待发布（页头只显示 [发布]）、已发布（页头只显示 [下架]）、已下架（页头无发布/下架按钮）；发布/下架规则说明 | 说明性内容 |
@@ -110,7 +110,7 @@
 
 - 读写字段：
   - 读取展示：`unit_id`（PK）、`title`、`content`、`category_code`、`source_material_id`、`source_section_id`、`source_locator`、`source_material_version`、`publish_status`、`chunk_id`、`breadcrumb`、`metadata`、`published_at`、公共审计字段（`created_by/created_at/updated_by/updated_at/is_deleted`）。
-- 本模块写入：仅 `publish_status`（`待发布 → 已下架` 由下架接口置位；`待发布 → 已发布` **由模块 6 Worker 写入 Milvus 成功后置位**，本模块 API 不置 `已发布`）、`updated_at`、`updated_by="system"`（本期无登录，数据实体设计 2.2）。
+- 本模块写入：仅 `publish_status`（`已发布 → 已下架` 由下架接口置位；`待发布 → 已发布` **由模块 6 Worker 写入 Milvus 成功后置位**，本模块 API 不置 `已发布`）、`updated_at`、`updated_by="system"`（本期无登录，数据实体设计 2.2）。
 - 本模块**不写** `chunk_id`、`published_at`（由模块 6 Worker 在写入 Milvus 成功后写入）；不写 `title`、`content`、`source_*` 等解析产物字段（由模块 6 解析生成）。
 - 枚举：`publish_status` 仅 `待发布` / `已发布` / `已下架`。
 
@@ -339,7 +339,7 @@
   1. 校验 `unit_id` 存在（不存在 → 3001）。
   2. 校验 `publish_status = 已发布`（否则 → 3003）。
   3. 本模块 API 将 `publish_status` 置为 `已下架`，保留记录（不删除）；`chunk_id`、`published_at` 保留用于追溯；更新 `updated_at`/`updated_by`。
-  4. 调用模块 6 投递入口写清理任务：`ImportJob`（`job_type=index`、`unit_id`、`material_id`、`material_version`、`status=待执行`），由 Worker 按 `chunk_id` 删除 Milvus 对应向量行并清理查询缓存、嵌入缓存（T4）。
+  4. 调用模块 6 投递入口 `submit_cleanup_job(unit_id)` 写清理任务：`ImportJob`（`job_type=index`、`unit_id`、`material_id`、`material_version`、`status=待执行`），由 Worker 按 `chunk_id` 删除 Milvus 对应向量行并清理查询缓存、嵌入缓存（T4）。
   5. 返回下架结果与清理任务信息；不等待 Worker 完成。
 - **成功返回**（`code=0`）：
 
@@ -409,7 +409,7 @@
 **下架流程**（本模块触发，执行分工见下）：
 
 1. 管理员在 04 列表行或 05 详情页点击 [下架]（`已发布` 状态才显示该按钮）→ 前端弹出二次确认弹层（确认文案提示“下架后用户端不再检索与引用，记录保留”）。
-2. 确认后调 `POST /api/units/{unit_id}/unpublish`；本模块 API 校验状态为 `已发布` → 将 `publish_status` 置为 `已下架`（保留记录，保留 `chunk_id`/`published_at`）→ 调用模块 6 投递入口写清理任务（`ImportJob`，`job_type=index`、`status=待执行`）→ 返回。
+2. 确认后调 `POST /api/units/{unit_id}/unpublish`；本模块 API 校验状态为 `已发布` → 将 `publish_status` 置为 `已下架`（保留记录，保留 `chunk_id`/`published_at`）→ 调用模块 6 投递入口 `submit_cleanup_job(unit_id)` 写清理任务（`ImportJob`，`job_type=index`、`status=待执行`）→ 返回。
 3. 导入 Worker（模块 6）取到清理任务：按 `chunk_id` 从 Milvus 删除对应向量行；清理查询缓存、嵌入缓存中对应条目；`ImportJob.status=成功`。
 4. 下架后用户端不再检索与引用；历史问答记录中的引用来源仍可通过 `chunk_id` 回查历史单元详情（保留展示用文本）。
 5. 清理失败：`ImportJob.status=失败`、`error` 记录原因，知识单元保持 `已下架`，按模块 6 策略重试；查询链仍以 `publish_status=已发布` 过滤兜底。
@@ -448,7 +448,7 @@
 
 | 路径 | 归属 | 说明 |
 | ---- | ---- | ---- |
-| `rag/orchestration/import_pipeline.py`（`submit_index_job` 投递入口、index 任务执行、嵌入/写 Milvus/置已发布/清理向量） | 模块 6 离线导入链 | 本模块只调用投递入口，不修改 index 任务执行实现 |
+| `rag/orchestration/import_pipeline.py`（`submit_index_job`/`submit_cleanup_job` 投递入口、index 任务执行、嵌入/写 Milvus/置已发布/清理向量） | 模块 6 离线导入链 | 本模块只调用投递入口，不修改 index 任务执行实现；`submit_cleanup_job` 同属模块 6（以模块 6 Spec 为准） |
 | `rag/components/embedder.py`、`index_writer.py` | 模块 6 | 嵌入与写入 Milvus 执行 |
 | `rag/infra/biz_repo.py`（`KnowledgeUnit`/`ImportJob`/`TravelMaterial`/`Section` 仓储方法） | 模块 8 | 本模块调用仓储方法，不直接写 SQL |
 | `rag/infra/vector_store.py`、`cache.py` | 模块 8 | Milvus 向量删除与缓存清理（由模块 6 Worker 调用） |
