@@ -1,6 +1,6 @@
 # 旅游知识库 · 契约与基础设施 SPEC
 
-> 版本：v1.0（2026-12-21）
+> 版本：v1.1（2026-12-21 评审修正）
 > 所属模块：模块 8（契约层 + 基础设施层 + 应用组装入口，无页面）
 > 依据：`1_PRD/旅游知识库PRD.md` 5.1/5.2/6.1～6.6/9.1、`3_概要设计/数据实体设计.md` 第 5 章（7 个业务实体）、第 6 章（12 个契约对象）、7 状态枚举、8 关键映射、9 待确认、`3_概要设计/旅游知识库概要设计总纲.md` 3.3/3.4/3.5/3.6/3.7/3.8/4.2/4.3/4.4/5.5/6.1～6.4/7.1～7.6/8.1～8.4/10.1（D1/D3/D4/D11/D13/D16）/10.2（C1/C2/C3/C4/C6/C9/C12）、`5_各个模块的文档/1_资料管理/…-SPEC.md`、`2_知识单元管理/…-SPEC.md`、`3_首页与问答入口/…-SPEC.md`、`4_智能问答与引用来源/…-SPEC.md` v1.3、`5_拒答与未命中记录/…-SPEC.md` v1.1、`6_离线导入链/…-SPEC.md`、`7_在线查询链/…-SPEC.md` v1.1、`0_模块Spec拆分清单.md`
 
@@ -25,7 +25,7 @@
 - **统一响应与错误码**（总纲 7.4）：统一 `{code, message, data}`；错误码按域 `1xxx` 参数校验、`2xxx` 资料/解析、`3xxx` 知识单元、`4xxx` 问答、`5xxx` 存储/模型依赖；**本模块负责登记全部错误码，不新增未列过的码**。
 - **进程分离（总纲 3.5）**：`python -m rag.main api`（在线查询链 + 管理端接口 + 静态页面）与 `python -m rag.main worker`（离线导入链）分进程、不共享内存缓存；任务通过 SQLite `import_job` 传递；`rag/main.py` 只负责角色启动，不重复实现业务逻辑（worker 角色调用模块 6 `run_worker_loop()`）。
 - **归属口径（与拆分清单 v1.1 的差异，见 §6.3）**：`registry.py` 归模块 7（模块 7 v1.1 owner）；`app.py` 与 `main.py` 归本模块；`contracts/*`、`infra/*`、`config/`、`tests/test_contracts.py`/`test_infra.py`/`test_app.py` 归本模块。
-- **安全（总纲 8.4）**：密钥（模型 API Key、数据库密码）只从环境变量 / `.env` 读取，不入库、不进提交目录（`.gitignore`）；本期无登录、局域网/本地部署，不暴露公网；禁止路径遍历；日志与异常信息不打印密钥。
+- **安全（总纲 8.4）**：密钥（模型 API Key、数据库密码）只从环境变量 / `.env` 读取，不入库、不进提交目录（`.gitignore`）；本期无登录、局域网/本地部署（默认仅本机可访问，部署 VM 时按 `server.host` 配置改内网地址，待确认）；禁止路径遍历；日志与异常信息不打印密钥。
 - **不引入 LangChain / LangGraph / LlamaIndex**（CLAUDE.md）；不引入图数据库 / Redis（C5）。
 - **统一错误码与配置项名称以本 Spec 为准**（其他 Spec 评审后回写；本模块不改其他 Spec）。
 
@@ -109,7 +109,7 @@
 | **TraceEvent**（6.11） | `step`：string；`input`：object；`output`：object；`elapsed_ms`：int；`error`：string\|null | `Trace.events` 数组元素；`step` 如 `rewrite`/`route`/`recall:dense`/`recall:sparse`/`fuse`/`rerank`/`context`/`generate` |
 | **Trace**（6.12） | `trace_id`：string（PK）；`query`：string；`events`：array<TraceEvent>；`created_at`：datetime（补充） | 落 MongoDB `traces` 集合 |
 
-- **建模约束**：dataclass（`@dataclass`）；不写方法（`Trace.add` 行为在模块 7 `tracer.py`）；提供 `to_dict()`/`from_dict()` 之类的序列化由 JSON 化需要决定（只做数据转换、不含业务行为；如评审要求纯字段，可由 `dataclasses.asdict` 替代，标待确认，默认仅 dataclass 字段 + 标准库 `asdict`）。
+- **建模约束**：dataclass（`@dataclass`），`models.py` 的 dataclass **不写任何方法**（不提供 `to_dict`/`from_dict`）；需要序列化时在外部用标准库 `dataclasses.asdict` 或外部转换函数，不在契约对象上挂方法（总纲 7.1、9.3：契约层只有数据没有行为；`Trace.add` 行为在模块 7 `tracer.py`）。
 - **枚举**：按数据实体 7 与总纲 6.4 第 8 条；`RoutePlan.strategy`、`ScoredChunk.source`、`SubQuery.origin` 的取值集合在 `models.py` 以常量/`Literal` 形式声明（不新增取值）；`MissedQuestion.reason_type` 为待确认枚举，默认值 `资料不足`（模块 5 T2）。
 - **`contracts/` 禁止**：不得 import `components/`、`api/`、`orchestration/`、`infra/`（`contracts/` 是最内层）。
 
@@ -173,11 +173,11 @@
 - **成功响应**：`{ "code": 0, "message": "ok", "data": ... }`（HTTP 200）。
 - **错误响应**：`{ "code": <错误码>, "message": "<可读中文>", "data": null }` + 对应 HTTP 状态（见 §4.2）。
 - **异常处理**（`app.py` 注册全局异常处理器）：
-  - `RequestValidationError`（Pydantic/FastAPI 参数校验失败）→ `code=1001`（或调用方指定的域内校验码，如问答域 4001，由路由内 `HTTPException`/自定义异常优先抛出）、HTTP 400。
+  - 全局 `RequestValidationError`（Pydantic/FastAPI 参数校验失败，非问答路由）→ `code=1001` + HTTP 400；**`/api/qa/ask` 路由内自行捕获校验错误返回 `4001`（模块 4 v1.3 口径），不走全局 1001**。
   - 自定义业务异常 `BizError(code, message, http_status)`（`infra` 或路由抛出）→ 按错误码表返回对应 JSON + HTTP 状态。
-  - `HTTPException` → 按 `code` 映射（无则 `500`）；`Exception` 兜底 → `code=5002`（存储/内部）或 `4005`（问答链路内），HTTP 500，记录 ERROR 日志（不泄露堆栈与密钥）。
+  - `HTTPException` → 按 `code` 映射（无则 `500`）；全局 `Exception` 兜底**只处理非 SSE 请求** → `code=5002` + HTTP 500（记录 ERROR 日志，不泄露堆栈与密钥）；**`/api/qa/ask` 流内未预期异常由 `routes_qa` 捕获转 `error` 事件 `4005`（HTTP 200），不走全局处理器**。
   - **SSE 接口**（`POST /api/qa/ask`）不包统一响应：`routes_qa.py` 直接返回 `StreamingResponse`（`text/event-stream`）；流前校验失败/限流仍按普通 JSON 错误响应（HTTP 400/429），流内错误走 `error` 事件（模块 4 v1.3 口径）。
-  - 未知路径（静态资源/接口不存在）：HTTP 404，按统一结构返回 `{"code": 5002, "message": "接口不存在", "data": null}`（默认口径，待确认；不新增未登记错误码）。
+  - 未知路径（静态资源/接口不存在）：HTTP 404，按统一结构返回 `{"code": 1001, "message": "接口不存在", "data": null}`（默认口径，待确认；不复用 `5002`，不新增未登记错误码）。
 - **CORS**：本期不启用跨域（同源静态托管 + API 同进程），如需要后续再加。
 
 ### 4.2 统一错误码总表（正式登记，收齐模块 1～7）
@@ -214,7 +214,7 @@
 
 | 角色 | 命令 | 行为 |
 | ---- | ---- | ---- |
-| `api` | `python -m rag.main api` | 加载配置与日志 → 初始化 SQLite 表与五类分类预置（幂等） → uvicorn 启动 `rag.api.app:app`（默认 `host=127.0.0.1` 或 `0.0.0.0` 按 `server.host` 配置，`port` 默认 8000，可配置） |
+| `api` | `python -m rag.main api` | 加载配置与日志 → 初始化 SQLite 表与五类分类预置（幂等） → uvicorn 启动 `rag.api.app:app`（默认 `host=127.0.0.1`，仅本机可访问；部署 VM 时按 `server.host` 配置改内网地址，待确认；`port` 默认 8000，可配置） |
 | `worker` | `python -m rag.main worker` | 加载配置与日志 → 调用模块 6 `import_pipeline.run_worker_loop()`（**不重复实现任务逻辑**）；worker 不初始化路由/静态托管 |
 | `model` | `python -m rag.main model` | 可选模型服务进程；默认不实现（T13），打印提示并退出或按配置直接使用外部 API |
 | 无参数/未知角色 | — | 打印用法（`api | worker | model`）并退出非 0 |
@@ -255,6 +255,8 @@
 | `llm.api_base` / `llm.api_key` | 无（`.env` 配置） | OpenAI 兼容接口地址与密钥（密钥只从 env/.env 读） | 8 | 总纲 C3、8.4 |
 | `llm.timeout` | `60`（秒） | 生成调用超时（模块 7 T9） | 7/8 | 模块 7 §4.4 |
 | `llm.max_retries` | `2` | 模型网关指数退避重试次数（总纲 8.2） | 7/8 | 模块 7 §4.4 |
+| `llm.max_concurrency` | `5` | 生成调用并发上限 | 7/8 | 模块 8 新增默认值 |
+| `rerank.timeout` | `10` | 重排调用超时（秒） | 7/8 | 模块 8 新增默认值 |
 | `rewrite.enabled` | `false` | 改写开关（P1；模块 7 T1） | 7 | 模块 7 §4.4 |
 | `retrieval.k_per_lane` | `20` | 每路召回数（D12） | 7 | 模块 7 §4.4 |
 | `retrieval.top_n` | `5` | 重排后保留数（D12） | 7 | 模块 7 §4.4 |
@@ -271,9 +273,10 @@
 | `worker.poll_interval_sec` | `2` | Worker 轮询间隔（秒；模块 6 T5） | 6/8 | 模块 6 §4.4 |
 | `worker.concurrency` | `1` | Worker 并发任务数（模块 6 T5） | 6/8 | 模块 6 §4.4 |
 | `worker.orphan_timeout_sec` | `300` | 孤儿任务判定阈值（秒；模块 6 T5） | 6/8 | 模块 6 T5 |
-| `server.host` / `server.port` | `0.0.0.0` / `8000` | API 进程监听地址与端口 | 8 | 总纲 3.6 |
+| `server.host` / `server.port` | `127.0.0.1` / `8000` | API 进程监听地址与端口（默认仅本机可访问；部署 VM 时按配置改内网地址，待确认） | 8 | 总纲 3.6 |
 | `logging.path` | `data/logs/app.log` | 日志文件路径（按天滚动） | 8 | 总纲 7.6 |
 | `logging.level` | `INFO` | 日志级别 | 8 | 总纲 7.6 |
+| `logging.keep_days` | `7` | 日志保留天数（按天滚动历史保留） | 8 | 总纲 7.6 |
 
 - **说明**：配置项名称以本表为准（其他 Spec 评审后回写）；未在本表但其他 Spec 出现的临时名按本表归一（如 `embedding.provider=local` 对应“BGE-M3 本地 CPU 默认”）。`config/config.example.yaml` 提供全部非密钥项示例；密钥项只出现在 `.env.example`（占位符，不含真实密钥，入提交目录）与本地 `.env`（不入库）。
 
@@ -324,7 +327,7 @@
 | created_by / created_at / updated_by / updated_at | TEXT | | 审计字段（`created_by/updated_by="system"`） |
 | is_deleted | INTEGER | NOT NULL DEFAULT 0 | 仅预留（D10，不做物理删除） |
 
-- 唯一约束：`UNIQUE(material_id, version)`；索引：`INDEX(material_id)`、`INDEX(category_code)`、`INDEX(parse_status)`、`INDEX(updated_at)`。
+- 主键与版本约束：`PRIMARY KEY (material_id, version)`（与 T10 版本行口径一致）；`UNIQUE(material_id, version)` 由主键保证；索引：`INDEX(material_id)`、`INDEX(category_code)`、`INDEX(parse_status)`、`INDEX(updated_at)`。
 - 版本行口径（模块 1 T5/T10 默认）：同一 `material_id` 多版本行、`version` 递增；旧版本保留不删。
 
 **Section（章节）**
@@ -436,7 +439,7 @@
 - **`vector_store` 方法**：
   - `upsert(records_with_meta) -> None`（IndexWriter 调用；按 `chunk_id` 覆盖写入，幂等）；
   - `delete_by_chunk_id(chunk_id) -> None`（下架清理/重传旧版本；不存在视为成功）；
-  - `search_dense(query_vector, k, filters) -> list[row]`、`search_sparse(query_sparse, k, filters) -> list[row]`（过滤下推，返回 ScoredChunk 所需的 `chunk_id`/`doc_id`/`breadcrumb`/`text`/`metadata`/`score`）；
+  - `search_dense(query_vector, k, filters) -> list[row]`、`search_sparse(query_sparse, k, filters) -> list[row]`（过滤下推）；**只返回 Milvus 行字段 + `score`：`chunk_id`、`doc_id`、`unit_id`、`category_code`、`version`、`tenant`、`acl`、`published`、`model_name`、`model_version`、`score`**；**`Chunk.text/breadcrumb/metadata` 不在 Milvus 行中，由模块 7 Retriever 经 `biz_repo.get_units_by_chunk_ids(chunk_ids)` 批量只读回查 `KnowledgeUnit` 组装（`text=content`、`breadcrumb`、`metadata`、`doc_id=source_material_id`），再构造 `ScoredChunk`**；
   - 集合创建：启动或首次使用时检查并创建集合/索引（幂等，待确认）。
 - **换模型重建**：模型版本变更需重建集合或新建集合切换（总纲 6.2）；`model_name`/`model_version` 入索引，禁止混用不同版本向量；本期默认不做自动重建（手工/脚本，P3）。
 
@@ -454,7 +457,7 @@
   - KnowledgeCategory：`list_categories()`、`get_category(code)`；
   - TravelMaterial：`create_material(row)`、`get_material(material_id, version=None)`、`list_materials(filters, page, page_size)`、`update_material(material_id, version, fields)`、`next_version(material_id)`；
   - Section：`create_sections(sections)`、`list_sections(doc_id, version)`、`get_section(section_id)`；
-  - KnowledgeUnit：`create_units(units)`、`get_unit(unit_id)`、`get_unit_by_chunk_id(chunk_id)`、`list_units(filters, page, page_size)`、`update_unit(unit_id, fields)`、`count_units_by_material(material_id, version)`、`list_units_by_material(material_id, version, limit)`；
+  - KnowledgeUnit：`create_units(units)`、`get_unit(unit_id)`、`get_unit_by_chunk_id(chunk_id)`、`get_units_by_chunk_ids(chunk_ids)`（批量只读回查，供模块 7 Retriever 组装 Chunk 的 `text/breadcrumb/metadata/doc_id`）、`list_units(filters, page, page_size)`、`update_unit(unit_id, fields)`、`count_units_by_material(material_id, version)`、`list_units_by_material(material_id, version, limit)`；
   - ImportJob：`create_job(job)`、`get_job(job_id)`、`latest_job(material_id, version, job_type)`、`latest_index_job(unit_id)`、`has_active_index_job(unit_id)`、`poll_next_job()`（取 `待执行` 最早已 `created_at` 任务并原子置 `执行中`/`started_at`）、`update_job(job_id, fields)`、`fail_orphan_jobs(timeout_sec)`；
   - MissedQuestion：`create_missed_question(row)`、`list_missed_questions(filters)`（仅内部/评测使用，不做管理页面与 HTTP 接口）。
 - **事务边界**：建资料 + 投递任务（模块 1：写 `TravelMaterial` 在 `biz_repo`，投递 `ImportJob` 经模块 6 `submit_parse_job`，投递失败不回滚资料记录，由 API 提示可重试——默认口径，待确认）；Worker 取任务原子性由 `poll_next_job()` 在单连接事务内完成（`UPDATE ... WHERE status='待执行'`）；`chunk_id` 唯一约束保证幂等。
@@ -477,7 +480,7 @@
 | ---- | ---- | ------------ | -------------- | -------- |
 | `llm_gateway` | OpenAI 兼容云端 API 调用（`llm.provider`/`llm.model`）；支持流式迭代与回调（`stream_chat(messages, on_delta) -> str` 等） | `chat(messages) -> str`、`stream_chat(messages, on_delta) -> str` | 超时 `llm.timeout`（默认 60s）；指数退避重试 `llm.max_retries=2`；并发上限（配置，默认 5）；不把 SDK 类型暴露给上层 | 抛 `GatewayError(5004/5005, message)`，由编排层映射为 `5004`（模型/生成失败） |
 | `embedding_gateway` | BGE-M3 嵌入：`embedding.provider=local`（本地 CPU，默认）或 `api`；输出稠密 + 稀疏 + `model_name`/`model_version` | `embed_documents(texts) -> list[{dense, sparse, model_name, model_version}]`、`embed_query(text) -> {dense, sparse?}` | 批量 `embedding.batch_size=16`、并发 `embedding.max_concurrency=2`（T14）；超时与重试（默认 2 次指数退避） | 抛 `GatewayError(5005)`，由模块 6/7 映射 |
-| `rerank_gateway` | `bge-reranker-base` 交叉编码器（P1，默认禁用）；失败由调用方降级融合序 | `rerank(query, texts, top_n) -> list[score]` | 超时 `rerank.timeout`（默认 10s）；失败不重试（直接降级，默认） | 抛异常由模块 7 捕获降级 |
+| `rerank_gateway` | `bge-reranker-base` 交叉编码器（P1，默认禁用）；失败由调用方降级融合序 | `rerank(query, texts, top_n) -> list[score]` | 超时 `rerank.timeout`（默认 10s）；**rerank 属 P1，默认失败不重试直接降级（待确认；如需按总纲 8.2 同口径 2 次指数退避再降级，则由编排层在 `rerank` 步骤处理）** | 抛异常由模块 7 捕获降级 |
 
 - **通用**：网关只封装外部调用，不写业务规则（拒答/重试降级策略由编排层决定）；密钥只从配置/env 读取；异常消息用中文可读描述、不包含密钥与完整请求体。
 
@@ -497,7 +500,7 @@
 
 ### 5.8 安全与边界
 
-- 密钥只从 env/.env；不暴露公网（默认监听内网地址，待确认 `server.host`）；输入校验由各路由 Pydantic 负责；禁止路径遍历（`object_store`）。
+- 密钥只从 env/.env；默认 `server.host=127.0.0.1` 仅本机可访问，部署 VM 时按 `server.host` 配置改内网地址（待确认）；输入校验由各路由 Pydantic 负责；禁止路径遍历（`object_store`）。
 - 外部 SDK 类型只在 `infra/` 内出现；契约层不含行为；`infra` 不写业务规则（拒答/重试降级策略由编排层决定）。
 - 不引入 LangChain/LangGraph/LlamaIndex；不使用图数据库/Redis；不新增状态枚举与错误码。
 - 不改其他模块 Spec/PRD/总纲/数据实体/原型；不写模块 9。
@@ -558,7 +561,7 @@
 ### 7.1 契约对象与 Protocol 验收
 
 - [ ] `rag/contracts/models.py` 含 12 个契约对象：Document、Section、Chunk、VectorRecord、Query、SubQuery、ScoredChunk、RoutePlan、ContextBlock、Answer、TraceEvent、Trace；字段与数据实体 6.1～6.12 一致（Document 与 TravelMaterial 合一、`doc_id` = `material_id`）。
-- [ ] 契约对象为 dataclass、只放数据无方法（`Trace.add` 不在 `models.py`）；可 JSON 化（`asdict` / `to_dict` 往返一致）；`contracts/` 不 import 组件 / `api/` / `orchestration/` / `infra/`。
+- [ ] 契约对象为 dataclass、只放数据无方法（不提供 `to_dict`/`from_dict`，`Trace.add` 不在 `models.py`）；需要序列化时在外部用标准库 `dataclasses.asdict`；`contracts/` 不 import 组件 / `api/` / `orchestration/` / `infra/`。
 - [ ] `rag/contracts/protocols.py` 含 13 个 Protocol：Parser/Cleaner/Chunker/Embedder/IndexWriter/Rewriter/Router/Retriever/Fuser/Reranker/ContextBuilder/Generator/Evaluator；签名与模块 6/7 SPEC 一致（含 `Generator.generate(query, blocks, on_delta)`、`answer_directly(q)`）。
 - [ ] 枚举取值与数据实体 7 / 总纲 6.4 一致，未新增枚举（`RoutePlan.strategy`、`ScoredChunk.source`、`SubQuery.origin`、`ImportJob.job_type`、三套状态枚举）。
 
@@ -566,20 +569,21 @@
 
 - [ ] SQLite：`app.py` 启动建 6 张表（KnowledgeCategory、TravelMaterial、Section、KnowledgeUnit、ImportJob、MissedQuestion）与索引/唯一约束（`chunk_id` 唯一、`(material_id, version)` 唯一、`ImportJob(status, created_at)` 索引等）；五类分类预置幂等（重复启动不重复插入）；业务实体不做物理删除。
 - [ ] MongoDB：`doc_store` 提供 `save_trace`/`save_qa_record`；集合名默认 `traces`/`qa_records`（T8）；失败抛异常由调用方降级 `persisted=false`。
-- [ ] Milvus：`vector_store` 创建/校验集合 `travel_kb_chunks`（T9）、schema 字段与总纲 6.2 一致（含 `published`/`tenant`/`acl`/`model_name`/`model_version`/`dense`/`sparse`）；过滤表达式 `published == true && tenant == "default" && ARRAY_CONTAINS(acl, "public")`；提供 `upsert`/`delete_by_chunk_id`/`search_dense`/`search_sparse`；按 `chunk_id` 删除幂等。
+- [ ] Milvus：`vector_store` 创建/校验集合 `travel_kb_chunks`（T9）、schema 字段与总纲 6.2 一致（含 `published`/`tenant`/`acl`/`model_name`/`model_version`/`dense`/`sparse`）；过滤表达式 `published == true && tenant == "default" && ARRAY_CONTAINS(acl, "public")`；提供 `upsert`/`delete_by_chunk_id`/`search_dense`/`search_sparse`；**`search_*` 只返回 Milvus 行字段 + `score`（`chunk_id`/`doc_id`/`unit_id`/`category_code`/`version`/`tenant`/`acl`/`published`/`model_name`/`model_version`/`score`），不返回 `text`/`breadcrumb`/`metadata`**；按 `chunk_id` 删除幂等。
+- [ ] `biz_repo.get_units_by_chunk_ids(chunk_ids)` 提供批量只读回查 KnowledgeUnit（供模块 7 Retriever 组装 Chunk 的 `text`/`breadcrumb`/`metadata`/`doc_id`）。
 - [ ] MinIO：桶 `travel-kb`、对象键 `materials/{category_code}/{material_id}/{version}/{filename}`；`put`/`get`/`exists` 可用；路径遍历（`..`、绝对路径）被拒绝。
-- [ ] `biz_repo` 提供 §5.5 所列仓储方法；SQL 只出现在 `biz_repo.py`；`poll_next_job()` 取任务在事务内原子置 `执行中`；`fail_orphan_jobs(timeout_sec)` 按 `worker.orphan_timeout_sec` 处理孤儿任务。
-- [ ] 三个网关：`llm_gateway` 支持流式迭代/回调、超时、指数退避重试默认 2 次、并发上限；`embedding_gateway` 输出 dense + sparse + `model_name`/`model_version`、批量与并发上限；`rerank_gateway` P1 默认禁用；网关异常抛 `GatewayError` 由编排层映射 `5004`/`5005`；外部 SDK 类型只在 `infra/` 内出现。
+- [ ] `biz_repo` 提供 §5.5 所列仓储方法（含 `get_units_by_chunk_ids(chunk_ids)`）；SQL 只出现在 `biz_repo.py`；`poll_next_job()` 取任务在事务内原子置 `执行中`；`fail_orphan_jobs(timeout_sec)` 按 `worker.orphan_timeout_sec` 处理孤儿任务。
+- [ ] 三个网关：`llm_gateway` 支持流式迭代/回调、超时、指数退避重试默认 2 次、并发上限 `llm.max_concurrency=5`；`embedding_gateway` 输出 dense + sparse + `model_name`/`model_version`、批量与并发上限；`rerank_gateway` P1 默认禁用、超时 `rerank.timeout=10`；网关异常抛 `GatewayError` 由编排层映射 `5004`/`5005`；外部 SDK 类型只在 `infra/` 内出现。
 
 ### 7.3 应用组装、入口与公共能力验收
 
 - [ ] `app.py` 创建 FastAPI 应用并挂载 `routes_material`、`routes_unit`、`routes_meta`、`routes_qa` 四个 router；`/` → `index.html`，`/qa.html`、`/admin.html` 可访问（静态托管 `rag/static`）。
-- [ ] 统一响应 `{code, message, data}`（成功 `code=0`、`message="ok"`）；异常处理：参数校验失败 → `1001`/`4001` + HTTP 400；业务异常按错误码表返回对应 JSON + HTTP 状态（404/409/429/500）；未预期异常 → 500 且不泄露堆栈/密钥；SSE 接口不包统一响应（`StreamingResponse`），流前错误 JSON、流内错误 `error` 事件。
-- [ ] `main.py`：`python -m rag.main api` 启动 uvicorn（配置 host/port）；`worker` 调用模块 6 `run_worker_loop()`（不重复实现任务逻辑）；`model` 默认不实现（T13）给出提示；未知角色打印用法并退出非 0；`api` 与 `worker` 分进程、不共享内存缓存。
-- [ ] 配置：`config/config.yaml` + `.env` 覆盖，`config/config.example.yaml` / `.env.example` 为模板；优先级 环境变量 > `.env` > `config.yaml` > 默认值；缺必填项启动报明确错误且不打印密钥；§4.4 配置项总表全部可读取且默认值一致。
+- [ ] 统一响应 `{code, message, data}`（成功 `code=0`、`message="ok"`）；异常处理：非问答路由参数校验失败 → 全局 `1001` + HTTP 400，`/api/qa/ask` 路由内自行捕获校验错误 → `4001` + HTTP 400（不走全局 1001）；业务异常按错误码表返回对应 JSON + HTTP 状态（404/409/429/500）；全局 `Exception` 兜底只处理非 SSE 请求 → `5002` + HTTP 500 且不泄露堆栈/密钥，`/api/qa/ask` 流内未预期异常由 `routes_qa` 捕获转 `error` 事件 `4005`（HTTP 200，不走全局处理器）；未知路径 → HTTP 404 + `code=1001`、`message="接口不存在"`（不复用 5002）；SSE 接口不包统一响应（`StreamingResponse`），流前错误 JSON、流内错误 `error` 事件。
+- [ ] `main.py`：`python -m rag.main api` 启动 uvicorn（默认 `server.host=127.0.0.1`、`server.port=8000`，配置 host/port）；`worker` 调用模块 6 `run_worker_loop()`（不重复实现任务逻辑）；`model` 默认不实现（T13）给出提示；未知角色打印用法并退出非 0；`api` 与 `worker` 分进程、不共享内存缓存。
+- [ ] 配置：`config/config.yaml` + `.env` 覆盖，`config/config.example.yaml` / `.env.example` 为模板；优先级 环境变量 > `.env` > `config.yaml` > 默认值；缺必填项启动报明确错误且不打印密钥；§4.4 配置项总表全部可读取且默认值一致（含新增 `llm.max_concurrency=5`、`rerank.timeout=10`、`logging.keep_days=7`）。
 - [ ] 缓存：LRU 默认 512、可配置；三类缓存与键口径（查询结果 `tenant|acl|资料版本快照|model_version|问题文本（规范化）`、查询嵌入、块嵌入）；失效（发布/下架/重传/模型版本变更）；不可用降级直查。
 - [ ] 限流计数：按 IP + 接口，默认 5 次/分钟，固定 1 分钟窗口（T11）；超限返回 `4002` + HTTP 429。
-- [ ] 日志：`data/logs/app.log` 按天滚动；格式 `时间 | 级别 | 模块 | trace_id/material_id/unit_id | 内容`；不打印密钥、完整提示词与证据原文。
+- [ ] 日志：`data/logs/app.log` 按天滚动、保留 `logging.keep_days=7` 天；格式 `时间 | 级别 | 模块 | trace_id/material_id/unit_id | 内容`；不打印密钥、完整提示词与证据原文。
 - [ ] `/api/health`（T12 默认提供）返回 `{code:0, message:"ok", data:{status:"ok"}}`。
 - [ ] 所有代码（含 `contracts/*`、`infra/*`、`app.py`、`main.py`、测试文件）按 CLAUDE.md 写中文注释（模块/函数/类中文 docstring，关键逻辑、状态流转、关键参数中文注释）。
 
