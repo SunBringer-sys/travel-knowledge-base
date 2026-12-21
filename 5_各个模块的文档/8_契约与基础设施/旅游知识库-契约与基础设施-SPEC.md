@@ -1,6 +1,6 @@
 # 旅游知识库 · 契约与基础设施 SPEC
 
-> 版本：v1.1（2026-12-21 评审修正）
+> 版本：v1.2（2026-12-21 评审修正）
 > 所属模块：模块 8（契约层 + 基础设施层 + 应用组装入口，无页面）
 > 依据：`1_PRD/旅游知识库PRD.md` 5.1/5.2/6.1～6.6/9.1、`3_概要设计/数据实体设计.md` 第 5 章（7 个业务实体）、第 6 章（12 个契约对象）、7 状态枚举、8 关键映射、9 待确认、`3_概要设计/旅游知识库概要设计总纲.md` 3.3/3.4/3.5/3.6/3.7/3.8/4.2/4.3/4.4/5.5/6.1～6.4/7.1～7.6/8.1～8.4/10.1（D1/D3/D4/D11/D13/D16）/10.2（C1/C2/C3/C4/C6/C9/C12）、`5_各个模块的文档/1_资料管理/…-SPEC.md`、`2_知识单元管理/…-SPEC.md`、`3_首页与问答入口/…-SPEC.md`、`4_智能问答与引用来源/…-SPEC.md` v1.3、`5_拒答与未命中记录/…-SPEC.md` v1.1、`6_离线导入链/…-SPEC.md`、`7_在线查询链/…-SPEC.md` v1.1、`0_模块Spec拆分清单.md`
 
@@ -224,7 +224,7 @@
 - **启动初始化**：`app.py` 启动生命周期（lifespan/startup）中建表（`CREATE TABLE IF NOT EXISTS`）与五类分类预置（`INSERT OR IGNORE`，幂等）；worker 启动时按模块 6 T5 处理孤儿任务（`started_at` 超过 `worker.orphan_timeout_sec` 的 `执行中` 任务置 `失败`）。
 - **配置校验**：缺必填项（如 `sqlite.path`、`llm.api_key` 在启用生成时）启动报明确错误并退出，**不打印密钥**。
 
-### 4.4 配置项总表（模块 1～7 全部收齐并定名；名称以本表为准）
+### 4.4 配置项总表（模块 1～9 全部收齐并定名；名称以本表为准；末尾 `eval.*` 5 项为模块 9 评测配置）
 
 | 配置项 | 默认值 | 说明 | 使用的模块 | 来源 SPEC |
 | ------ | ------ | ---- | ---------- | --------- |
@@ -277,6 +277,11 @@
 | `logging.path` | `data/logs/app.log` | 日志文件路径（按天滚动） | 8 | 总纲 7.6 |
 | `logging.level` | `INFO` | 日志级别 | 8 | 总纲 7.6 |
 | `logging.keep_days` | `7` | 日志保留天数（按天滚动历史保留） | 8 | 总纲 7.6 |
+| `eval.judge_model` | 同 `llm.model` | 评测 LLM-as-judge 判分模型（可单独指定；T4） | 9 | 模块 9 T10 |
+| `eval.top_k_list` | `[5, 20]` | 评测检索层指标 k 列表（对应 `top_n=5` / `k_per_lane=20`） | 9 | 模块 9 T10 |
+| `eval.judge_temperature` | `0` | 评测判分温度（`0` 保证判分稳定） | 9 | 模块 9 T10 |
+| `eval.concurrency` | `1` | 评测并发题数（默认顺序执行） | 9 | 模块 9 T10 |
+| `eval.sample_ratio` | `1.0` | 评测抽样比例（`1.0` = 全量） | 9 | 模块 9 T10 |
 
 - **说明**：配置项名称以本表为准（其他 Spec 评审后回写）；未在本表但其他 Spec 出现的临时名按本表归一（如 `embedding.provider=local` 对应“BGE-M3 本地 CPU 默认”）。`config/config.example.yaml` 提供全部非密钥项示例；密钥项只出现在 `.env.example`（占位符，不含真实密钥，入提交目录）与本地 `.env`（不入库）。
 
@@ -412,6 +417,7 @@
 | `qa_records` | QaRecord | `record_id`、`question`、`query`（Query 快照）、`answer`（Answer：`text`/`citations`/`abstained`/`trace_id`）、`hit_material`、`citation_count`、`trace_id`、`asked_at`、`created_at` | `record_id` 唯一索引、`trace_id` 普通索引（`asked_at` 可选索引） |
 
 - **`doc_store` 方法**：`save_trace(trace) -> None`、`save_qa_record(record) -> None`（失败抛异常，由调用方降级为 `persisted=false`、记日志，不阻塞回答，总纲 8.2）。
+- **依赖注入**：`doc_store` 支持依赖注入（可注入内存/假实现），供模块 9 评测 `--persist=false` 收集 `Trace`/`QaRecord`/`MissedQuestion` 而不写正式库（模块 9 T7）。
 - **保留期限与脱敏**：默认全量保留、不对外展示（T5/C9）；写库失败不改变回答结果。
 
 ### 5.3 Milvus 集合（`vector_store.py`）
@@ -462,6 +468,7 @@
   - MissedQuestion：`create_missed_question(row)`、`list_missed_questions(filters)`（仅内部/评测使用，不做管理页面与 HTTP 接口）。
 - **事务边界**：建资料 + 投递任务（模块 1：写 `TravelMaterial` 在 `biz_repo`，投递 `ImportJob` 经模块 6 `submit_parse_job`，投递失败不回滚资料记录，由 API 提示可重试——默认口径，待确认）；Worker 取任务原子性由 `poll_next_job()` 在单连接事务内完成（`UPDATE ... WHERE status='待执行'`）；`chunk_id` 唯一约束保证幂等。
 - **不做物理删除**（D10）；`is_deleted` 仅预留；查询默认过滤 `is_deleted=0`（如有）。
+- **依赖注入**：`biz_repo` 支持依赖注入（可注入内存/假实现），供模块 9 评测 `--persist=false` 收集 `Trace`/`QaRecord`/`MissedQuestion` 而不写正式库（模块 9 T7）。
 
 **cache（`cache.py`，进程内 LRU，总纲 8.1）**
 
@@ -518,8 +525,8 @@
 | 基础设施 | `rag/infra/rerank_gateway.py` | `bge-reranker-base` 重排网关（P1；超时；失败由调用方降级） |
 | 基础设施 | `rag/infra/vector_store.py` | Milvus 集合 schema/索引创建、`upsert`、`delete_by_chunk_id`、`search_dense`、`search_sparse`（过滤下推）；Milvus 客户端类型只在本文件出现 |
 | 基础设施 | `rag/infra/object_store.py` | MinIO 桶/对象键 `materials/{category_code}/{material_id}/{version}/{filename}`；`put`/`get`/`exists`；路径遍历防护 |
-| 基础设施 | `rag/infra/doc_store.py` | MongoDB `traces`/`qa_records` 的 `save_trace`/`save_qa_record`；索引；失败抛异常 |
-| 基础设施 | `rag/infra/biz_repo.py` | SQLite 6 张表仓储方法（§5.5 方法清单）；事务与取任务原子性；SQL 只在本文件 |
+| 基础设施 | `rag/infra/doc_store.py` | MongoDB `traces`/`qa_records` 的 `save_trace`/`save_qa_record`；索引；失败抛异常；支持依赖注入（可注入内存/假实现，供模块 9 评测 `--persist=false` 收集） |
+| 基础设施 | `rag/infra/biz_repo.py` | SQLite 6 张表仓储方法（§5.5 方法清单）；事务与取任务原子性；SQL 只在本文件；支持依赖注入（可注入内存/假实现，供模块 9 评测 `--persist=false` 收集） |
 | 基础设施 | `rag/infra/cache.py` | 进程内 LRU 缓存（三类缓存与键口径、失效、降级）+ 限流计数（IP + 接口，默认 5 次/分钟，固定窗口） |
 | 基础设施 | `rag/infra/config.py` | 配置加载（环境变量 > `.env` > `config/config.yaml` > 默认值）、配置项总表（§4.4）、启动校验（不打印密钥） |
 | 基础设施 | `rag/infra/logging.py` | 日志初始化（`data/logs/app.log` 按天滚动、统一格式、不打印密钥/完整提示词） |
@@ -573,6 +580,7 @@
 - [ ] `biz_repo.get_units_by_chunk_ids(chunk_ids)` 提供批量只读回查 KnowledgeUnit（供模块 7 Retriever 组装 Chunk 的 `text`/`breadcrumb`/`metadata`/`doc_id`）。
 - [ ] MinIO：桶 `travel-kb`、对象键 `materials/{category_code}/{material_id}/{version}/{filename}`；`put`/`get`/`exists` 可用；路径遍历（`..`、绝对路径）被拒绝。
 - [ ] `biz_repo` 提供 §5.5 所列仓储方法（含 `get_units_by_chunk_ids(chunk_ids)`）；SQL 只出现在 `biz_repo.py`；`poll_next_job()` 取任务在事务内原子置 `执行中`；`fail_orphan_jobs(timeout_sec)` 按 `worker.orphan_timeout_sec` 处理孤儿任务。
+- [ ] `doc_store` 与 `biz_repo` 支持依赖注入（可注入内存/假实现），供模块 9 评测 `--persist=false` 收集 `Trace`/`QaRecord`/`MissedQuestion` 而不写正式库（模块 9 T7）。
 - [ ] 三个网关：`llm_gateway` 支持流式迭代/回调、超时、指数退避重试默认 2 次、并发上限 `llm.max_concurrency=5`；`embedding_gateway` 输出 dense + sparse + `model_name`/`model_version`、批量与并发上限；`rerank_gateway` P1 默认禁用、超时 `rerank.timeout=10`；网关异常抛 `GatewayError` 由编排层映射 `5004`/`5005`；外部 SDK 类型只在 `infra/` 内出现。
 
 ### 7.3 应用组装、入口与公共能力验收
@@ -580,7 +588,7 @@
 - [ ] `app.py` 创建 FastAPI 应用并挂载 `routes_material`、`routes_unit`、`routes_meta`、`routes_qa` 四个 router；`/` → `index.html`，`/qa.html`、`/admin.html` 可访问（静态托管 `rag/static`）。
 - [ ] 统一响应 `{code, message, data}`（成功 `code=0`、`message="ok"`）；异常处理：非问答路由参数校验失败 → 全局 `1001` + HTTP 400，`/api/qa/ask` 路由内自行捕获校验错误 → `4001` + HTTP 400（不走全局 1001）；业务异常按错误码表返回对应 JSON + HTTP 状态（404/409/429/500）；全局 `Exception` 兜底只处理非 SSE 请求 → `5002` + HTTP 500 且不泄露堆栈/密钥，`/api/qa/ask` 流内未预期异常由 `routes_qa` 捕获转 `error` 事件 `4005`（HTTP 200，不走全局处理器）；未知路径 → HTTP 404 + `code=1001`、`message="接口不存在"`（不复用 5002）；SSE 接口不包统一响应（`StreamingResponse`），流前错误 JSON、流内错误 `error` 事件。
 - [ ] `main.py`：`python -m rag.main api` 启动 uvicorn（默认 `server.host=127.0.0.1`、`server.port=8000`，配置 host/port）；`worker` 调用模块 6 `run_worker_loop()`（不重复实现任务逻辑）；`model` 默认不实现（T13）给出提示；未知角色打印用法并退出非 0；`api` 与 `worker` 分进程、不共享内存缓存。
-- [ ] 配置：`config/config.yaml` + `.env` 覆盖，`config/config.example.yaml` / `.env.example` 为模板；优先级 环境变量 > `.env` > `config.yaml` > 默认值；缺必填项启动报明确错误且不打印密钥；§4.4 配置项总表全部可读取且默认值一致（含新增 `llm.max_concurrency=5`、`rerank.timeout=10`、`logging.keep_days=7`）。
+- [ ] 配置：`config/config.yaml` + `.env` 覆盖，`config/config.example.yaml` / `.env.example` 为模板；优先级 环境变量 > `.env` > `config.yaml` > 默认值；缺必填项启动报明确错误且不打印密钥；§4.4 配置项总表全部可读取且默认值一致（含新增 `llm.max_concurrency=5`、`rerank.timeout=10`、`logging.keep_days=7`、`eval.judge_model`、`eval.top_k_list=[5, 20]`、`eval.judge_temperature=0`、`eval.concurrency=1`、`eval.sample_ratio=1.0` 5 个 eval 项）。
 - [ ] 缓存：LRU 默认 512、可配置；三类缓存与键口径（查询结果 `tenant|acl|资料版本快照|model_version|问题文本（规范化）`、查询嵌入、块嵌入）；失效（发布/下架/重传/模型版本变更）；不可用降级直查。
 - [ ] 限流计数：按 IP + 接口，默认 5 次/分钟，固定 1 分钟窗口（T11）；超限返回 `4002` + HTTP 429。
 - [ ] 日志：`data/logs/app.log` 按天滚动、保留 `logging.keep_days=7` 天；格式 `时间 | 级别 | 模块 | trace_id/material_id/unit_id | 内容`；不打印密钥、完整提示词与证据原文。

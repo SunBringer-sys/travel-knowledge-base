@@ -1,6 +1,6 @@
 # 旅游知识库 · 资料管理 SPEC
 
-> 版本：v1.0（2026-12-21）
+> 版本：v1.1（2026-12-21 评审修正）
 > 所属模块：模块 1（管理端 01～03 页）
 > 依据：`1_PRD/旅游知识库PRD.md` 5.1.1、`3_概要设计/数据实体设计.md` 5.1/5.2/5.3/5.4/5.5、`3_概要设计/旅游知识库概要设计总纲.md` 3.3/3.4/4.1/5.2/7.4/10.1、`2_原型图/后台管理页面/01～03`、`5_各个模块的文档/0_模块Spec拆分清单.md`
 
@@ -168,8 +168,9 @@
 | 2003 | 文件编码无法识别（仅接受 UTF-8 文本） |
 | 5001 | 文件存储（MinIO）写入失败 |
 | 5002 | 业务库写入失败 |
+| 5003 | 任务投递失败（`submit_parse_job` 写 ImportJob 失败；与模块 2/6 一致） |
 
-- **说明**：上传成功后 `parse_status=待解析`，本模块不直接写 `ImportJob`，通过模块 6 的 `submit_parse_job(material_id, version)` 投递 parse 任务（`job_type=parse`、`status=待执行`、`material_id`、`material_version=v1`）。**本模块不把状态置为“解析中”**；解析中/完成/失败由 Worker 后续更新。
+- **说明**：上传成功后 `parse_status=待解析`，本模块不直接写 `ImportJob`，通过模块 6 的 `submit_parse_job(material_id, version)` 投递 parse 任务（`job_type=parse`、`status=待执行`、`material_id`、`material_version=v1`）；投递失败（写 `ImportJob` 抛异常）返回 `5003`。**本模块不把状态置为“解析中”**；解析中/完成/失败由 Worker 后续更新。
 
 ### 4.2 资料列表
 
@@ -320,7 +321,7 @@
 ```
 
 - **说明**：同一 `material_id` 下 `version` 递增（`v1 → v2`）；旧版本记录保留；新版本 `parse_status=待解析`，并通过模块 6 的 `submit_parse_job(material_id, version)` 投递 parse 任务（`job_type=parse`、`status=待执行`）。旧版本已发布知识单元自动置 `已下架`、删除旧版本向量、清理缓存，以及新版本解析生成待发布知识单元，均由导入 Worker（模块 6）异步执行；本接口不等待其完成，也不在响应中虚报结果。
-- **错误码**：2004（资料不存在）、2001/2002/2003（文件格式/大小/编码校验失败，同 4.1）、1002（未选择文件）、5001/5002（存储/业务库失败）。
+- **错误码**：2004（资料不存在）、2001/2002/2003（文件格式/大小/编码校验失败，同 4.1）、1002（未选择文件）、5001/5002/5003（存储/业务库/任务投递失败）。
 
 ### 4.5 供前端使用的辅助数据（只读引用，非本模块接口）
 
@@ -375,6 +376,7 @@
 | 上传缺必填/分类非法/字段超长 | 返回 1xxx，页面表单下方显示明确中文提示，不创建记录、不投递任务 |
 | 文件格式不支持/为空/超限/非 UTF-8 | 返回 2001/2002/2003，页面提示，不创建记录 |
 | MinIO 写失败或业务库写失败 | 返回 5001/5002，页面提示“保存失败，请重试”；已写入 MinIO 的半成品对象不对外可见（对象键仅在业务记录成功后引用） |
+| 任务投递失败（`submit_parse_job` 抛异常） | 返回 5003，页面提示“任务提交失败，请重试”；上传/重传时已写资料记录不回滚（默认口径，标待确认） |
 | 资料不存在（详情/重新上传） | 返回 2004；页面提示“资料不存在或已失效”，提供返回列表入口 |
 | 解析失败（Worker 侧） | `parse_status=解析失败`，`parse_error` 记录原因；列表状态列与 03 解析任务区展示失败原因；不阻断其他资料；管理员通过重新上传新版本触发重新解析 |
 | 解析中 | 03 显示解析中进度（来自 ImportJob.progress），页面可刷新查看；不阻塞管理端其他操作 |
@@ -429,7 +431,7 @@
 ### 7.2 接口验收
 
 - [ ] `POST /api/materials/upload`：合法请求返回 `code=0`，`parse_status="待解析"`、`version="v1"`、`job_type="parse"`、`job_status="待执行"`；创建 TravelMaterial 记录，并通过模块 6 `submit_parse_job` 投递 ImportJob 记录。
-- [ ] 上传缺少必填项/分类非五类之一返回 1001；缺文件返回 1002；非法格式返回 2001；空文件/超限返回 2002；非 UTF-8 返回 2003。
+- [ ] 上传缺少必填项/分类非五类之一返回 1001；缺文件返回 1002；非法格式返回 2001；空文件/超限返回 2002；非 UTF-8 返回 2003；`submit_parse_job` 投递失败返回 5003（已写资料记录不回滚，默认口径待确认）。
 - [ ] `GET /api/materials`：支持 `name`、`category_code`、`parse_status`、`updated_from`、`updated_to`、`page`、`pageSize` 全部筛选；返回 `page/pageSize/total/items`，字段与 4.2 一致；无匹配返回空数组。
 - [ ] `GET /api/materials/{material_id}`：返回 `material`、`latest_parse_job`、`unit_summary`、`units`；不存在的 `material_id` 返回 2004。
 - [ ] `POST /api/materials/{material_id}/reupload`：合法请求生成新版本 `v2`（`previous_version="v1"`）、新版本 `parse_status="待解析"`、投递新的 parse 任务；旧版本记录保留。

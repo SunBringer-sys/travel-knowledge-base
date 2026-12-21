@@ -1,8 +1,8 @@
 # 旅游知识库 · 在线查询链 SPEC
 
-> 版本：v1.1（2026-12-21 评审修正）
+> 版本：v1.2（2026-12-21 评审修正）
 > 所属模块：模块 7（在线查询链 / API 进程内编排，无页面）
-> 依据：`1_PRD/旅游知识库PRD.md` 5.2.2/5.2.3/5.3.1/5.3.2/4.2/4.3/6.1/7.2/9.2 #12、#13、#14、`3_概要设计/数据实体设计.md` 5.6 QaRecord、6.5 Query、6.6 SubQuery、6.7 ScoredChunk、6.8 RoutePlan、6.9 ContextBlock、6.10 Answer、6.11 TraceEvent、6.12 Trace、7 枚举、8 第 4/5 条、9.1 Q9/Q12、`3_概要设计/旅游知识库概要设计总纲.md` 3.5/3.6/4.2/4.3/4.4/5.3（11 步）/5.4/5.5/6.2/6.3/6.4/7.1/7.2/7.3/7.6/8.1/8.2/8.3/8.4/9/10.1（D1/D3/D8/D9/D11/D12/D13/D14/D16）/10.2（C1/C3/C4）、`5_各个模块的文档/4_智能问答与引用来源/旅游知识库-智能问答与引用来源-SPEC.md` v1.2、`5_各个模块的文档/5_拒答与未命中记录/旅游知识库-拒答与未命中记录-SPEC.md` v1.1、`5_各个模块的文档/6_离线导入链/旅游知识库-离线导入链-SPEC.md`、`5_各个模块的文档/0_模块Spec拆分清单.md`
+> 依据：`1_PRD/旅游知识库PRD.md` 5.2.2/5.2.3/5.3.1/5.3.2/4.2/4.3/6.1/7.2/9.2 #12、#13、#14、`3_概要设计/数据实体设计.md` 5.6 QaRecord、6.5 Query、6.6 SubQuery、6.7 ScoredChunk、6.8 RoutePlan、6.9 ContextBlock、6.10 Answer、6.11 TraceEvent、6.12 Trace、7 枚举、8 第 4/5 条、9.1 Q9/Q12、`3_概要设计/旅游知识库概要设计总纲.md` 3.5/3.6/4.2/4.3/4.4/5.3（11 步）/5.4/5.5/6.2/6.3/6.4/7.1/7.2/7.3/7.6/8.1/8.2/8.3/8.4/9/10.1（D1/D3/D8/D9/D11/D12/D13/D14/D16）/10.2（C1/C3/C4）、`5_各个模块的文档/4_智能问答与引用来源/旅游知识库-智能问答与引用来源-SPEC.md` v1.3、`5_各个模块的文档/5_拒答与未命中记录/旅游知识库-拒答与未命中记录-SPEC.md` v1.1、`5_各个模块的文档/6_离线导入链/旅游知识库-离线导入链-SPEC.md`、`5_各个模块的文档/0_模块Spec拆分清单.md`
 
 ## 0. 文档说明
 
@@ -19,12 +19,12 @@
 
 同时负责：每步 `trace.add` 并落 `Trace`（MongoDB）；生成结束后组装 `citation` 明细（经 `biz_repo` 只读回查）；落库 `QaRecord`/`Trace`；按模块 5 规则写 `MissedQuestion`；查询结果缓存/查询嵌入缓存/块嵌入缓存的使用与键口径；降级与错误映射（`5004`/`5005`/`4005`）；每次问答更新耗时统计；向模块 4 `routes_qa.py` 提供查询链入口与回调。
 
-### 0.2 前置约定（硬规则，来自 PRD 9.1 / 总纲 / CLAUDE.md / 模块 4 v1.2 / 模块 5 v1.1 / 模块 6）
+### 0.2 前置约定（硬规则，来自 PRD 9.1 / 总纲 / CLAUDE.md / 模块 4 v1.3 / 模块 5 v1.1 / 模块 6）
 
 - **回答只依据已发布知识**：检索过滤在 Milvus 存储层下推 `published=true`、`tenant="default"`、`acl` 含 `"public"`；并以 `KnowledgeUnit.publish_status=已发布` 兜底过滤；未发布/已下架知识不参与检索、生成与引用（PRD 5.3.1）。
 - **引用来源必须与实际用于回答的知识单元一致**：引用只来自本次实际放入上下文的 `ContextBlock`；`cid` 与回答正文 `[n]` 一一对应；未使用的资料不得出现在引用中。
 - **拒答口径归模块 5（本模块只调用）**：无召回候选，或最高分低于拒答阈值（默认 `0.25`，可配置；**作用于召回相似度分/重排分，不对 RRF 融合分直接比较**，模块 5 T1）；`RoutePlan.strategy=abstain` 直接拒答；`abstained=true` 时 `Answer.abstained=true`、`Answer.citations=[]`、**不推送 `citation` 事件**；`done.message={type, text}`（`type` 用原型三种提示名，默认“资料不足”）；`hit_material` 默认有候选 `true`（低于阈值被拒答仍为 `true`）、无候选 `false`；`MissedQuestion` 只在拒答分支按模块 5 规则经 `biz_repo` 写入；**生成失败（`error` 事件）不写 `MissedQuestion`**。
-- **与模块 4 v1.2 的时序契约**：`meta` 在 **route 之后**发送；生成结束后一次性推送 `citation`，随后 `done`；**先落库 `QaRecord`/`Trace`，再发 `done`**（`done.persisted` 携带落库结果，落库失败只记日志、`persisted=false`）；错误码与模块 4 一致（`4001` 参数校验、`4002` 限流、`5004` 模型/生成失败、`5005` 依赖服务不可用/超时、`4005` 问答链路内部错误），本模块不重新编号。
+- **与模块 4 v1.3 的时序契约**：`meta` 在 **route 之后**发送；生成结束后一次性推送 `citation`，随后 `done`；**先落库 `QaRecord`/`Trace`，再发 `done`**（`done.persisted` 携带落库结果，落库失败只记日志、`persisted=false`）；错误码与模块 4 一致（`4001` 参数校验、`4002` 限流、`5004` 模型/生成失败、`5005` 依赖服务不可用/超时、`4005` 问答链路内部错误），本模块不重新编号。
 - **生成失败 ≠ 拒答**：生成失败按总纲 7.3 记 `Answer.abstained=true`，但**不写 `MissedQuestion`**；`MissedQuestion` 只由模块 5 规则在资料不足/超出范围/资料冲突拒答时写入（资料冲突/P0 不判定，见模块 5 T3/T4）。
 - **编排规范（总纲 7.3）**：每一步结束必须 `trace.add(step, input, output, elapsed_ms, error)`；失败局部化（单路召回失败丢该路并记 error；重排失败用融合序；改写失败退回原问题；生成失败返回明确错误并标记 abstained）；**并发只在召回**；编排层不直接调用 Milvus/MongoDB/MinIO 等外部 SDK 客户端（经组件 → `infra/*`；`citation` 明细回查与 `MissedQuestion` 写入经模块 8 `biz_repo` 仓储方法，见 §5.3/§5.2）。
 - **组件协议（总纲 7.2、9.4）**：每个组件一个 Protocol，实现类不继承、不耦合，按协议实现；组件之间不互相调用，只接收/返回契约对象；编排层通过 `registry.py` 按配置名取实现；组件异常向上返回明确错误信息，由编排层决定降级；组件必须提供可注入假实现单测。
@@ -50,7 +50,7 @@
 | PRD | `1_PRD/旅游知识库PRD.md`（5.2.2、5.2.3、5.3.1、5.3.2、4.2、4.3、6.1、7.2、9.2 #12/#13/#14） |
 | 数据实体设计 | `3_概要设计/数据实体设计.md`（5.6、6.5～6.12、7、8 第 4/5 条、9.1 Q9/Q12） |
 | 概要设计总纲 | `3_概要设计/旅游知识库概要设计总纲.md`（3.5、3.6、4.2、4.3、4.4、5.3、5.4、5.5、6.2、6.3、6.4、7.1～7.3、7.6、8.1～8.4、9、10.1、10.2） |
-| 模块 4 Spec | `5_各个模块的文档/4_智能问答与引用来源/旅游知识库-智能问答与引用来源-SPEC.md` v1.2（接口/SSE 事件、citation 明细字段、先落库后 done、错误码、答案质量规则） |
+| 模块 4 Spec | `5_各个模块的文档/4_智能问答与引用来源/旅游知识库-智能问答与引用来源-SPEC.md` v1.3（接口/SSE 事件、citation 明细字段、先落库后 done、错误码、答案质量规则） |
 | 模块 5 Spec | `5_各个模块的文档/5_拒答与未命中记录/旅游知识库-拒答与未命中记录-SPEC.md` v1.1（拒答触发、阈值作用分数、`done.message`、`MissedQuestion` 规则、`reason_type`、`category_code`） |
 | 模块 6 Spec | `5_各个模块的文档/6_离线导入链/旅游知识库-离线导入链-SPEC.md`（Milvus 过滤字段、`chunk_id` 规则、`publish_status` 流转） |
 | 拆分清单 | `5_各个模块的文档/0_模块Spec拆分清单.md`（模块 7） |
@@ -104,7 +104,7 @@
 | SubQuery（6.6） | `text`、`filters`、`origin`、`query_id` | 改写输出（P0 一条：`text`=原问题、`filters={}`、`origin="original"`；P1 可为 `rewritten`/`decomposed`）；召回输入；内嵌 `TraceEvent.output` |
 | RoutePlan（6.8） | `strategy`、`lanes`、`k_per_lane`、`top_n`、`token_budget` | 路由输出；默认 `retrieve` / `["dense","sparse"]` / `20` / `5` / `4000`；内嵌 `TraceEvent.output` |
 | ScoredChunk（6.7） | `chunk`（内嵌 Chunk）、`score`、`source`、`rank` | 召回、融合、重排输出；`source` 取 `dense`/`sparse`/`fused`；内嵌 `TraceEvent.output` |
-| Chunk（6.3） | `chunk_id`、`doc_id`、`breadcrumb`、`text`、`metadata` | 检索返回行的 Chunk 投影（Milvus 行含 `unit_id`/`category_code`/`version` 等 metadata） |
+| Chunk（6.3） | `chunk_id`、`doc_id`、`breadcrumb`、`text`、`metadata` | 检索返回的 Chunk 投影；**Milvus 行只含 `chunk_id`、`doc_id`、`unit_id`、`category_code`、`version`、`tenant`、`acl`、`published`、`model_name`、`model_version`、`score`；`Chunk.text/breadcrumb/metadata` 由 Retriever 经 `biz_repo.get_units_by_chunk_ids(chunk_ids)` 批量只读回查 KnowledgeUnit 组装（`text=content`、`breadcrumb`、`metadata`、`doc_id=source_material_id`），再构造 `ScoredChunk`（模块 8 v1.1 §5.3 口径）** |
 | ContextBlock（6.9） | `cid`、`text`、`origin`、`chunk_id` | 上下文构建输出；`cid` 从 1 递增；生成输入；引用卡片数据源 |
 | Answer（6.10） | `text`、`citations`、`abstained`、`trace_id` | 生成输出；`citations` 为 `[[cid, origin], ...]`；内嵌于 `QaRecord.answer` |
 | Trace（6.12） | `trace_id`、`query`、`events`、`created_at` | 本模块创建并落 MongoDB `traces` 集合 |
@@ -128,7 +128,7 @@
 - `routePlan.strategy` 仅 `direct` / `retrieve` / `clarify` / `abstain`（9.3 契约枚举；本期默认只用 `retrieve`/`abstain`，见 T10）。
 - `ScoredChunk.source`：本期只用 `dense` / `sparse` / `fused`（9.3 枚举另有 `graph` / `sql` / `web`，本期不用）。
 - `SubQuery.origin` 仅 `original` / `rewritten` / `decomposed`（9.3；P0 只用 `original`，P1 可按需用 `rewritten`）。
-- 错误码沿用模块 4 v1.2：`4001`、`4002`、`5004`、`5005`、`4005`；本模块不新增错误码。
+- 错误码沿用模块 4 v1.3：`4001`、`4002`、`5004`、`5005`、`4005`；本模块不新增错误码。
 
 ### 3.4 引用关系（与查询链相关）
 
@@ -142,10 +142,10 @@
 
 - **函数**：`query_pipeline.ask(query, callbacks, *, record_id, trace_id) -> QueryResult`（函数名与签名可微调，以本 Spec 约定为准；入参对象与回调接口由本模块定义，模块 4 按此调用）。
 - **入参**：
-  - `query`：`Query(text, session_id, user_id, acl)`（模块 4 已生成 `trace_id`/`record_id` 并传入，或由本模块生成并返回——默认由模块 4 生成 `trace_id`/`record_id` 后传入，见模块 4 v1.2 §4.1）。
+  - `query`：`Query(text, session_id, user_id, acl)`（模块 4 已生成 `trace_id`/`record_id` 并传入，或由本模块生成并返回——默认由模块 4 生成 `trace_id`/`record_id` 后传入，见模块 4 v1.3 §4.1）。
   - `callbacks`：回调对象，含 `on_meta(meta)`、`on_delta(text)`、`on_citation(citations)`（均同步/异步转发给 SSE）；`routes_qa` 负责把回调转成 `event: meta/delta/citation`。
   - `record_id`、`trace_id`：本次问答记录与追踪 ID。
-- **返回** `QueryResult`（dataclass/dict，字段与模块 4 v1.2 `done` 事件对应）：
+- **返回** `QueryResult`（dataclass/dict，字段与模块 4 v1.3 `done` 事件对应）：
 
 | 字段 | 类型 | 说明 |
 | ---- | ---- | ---- |
@@ -161,7 +161,7 @@
 | `cached` | bool | 是否命中查询结果缓存（`meta.cached`） |
 | `error` | object/null | 生成/依赖/内部错误：`{code: 5004/5005/4005, message: "..."}`；正常为 `null`（模块 4 据此发 `error` 事件） |
 
-### 4.2 事件时序（与模块 4 v1.2 对齐）
+### 4.2 事件时序（与模块 4 v1.3 对齐）
 
 ```text
 routes_qa: 校验/限流 → 生成 trace_id/record_id/Query → 调用 query_pipeline.ask(...)
@@ -192,7 +192,7 @@ routes_qa: 发送 done（带 persisted、abstained、message）→ 结束流；e
 | ---- | -------------------- | ----------- | -------- |
 | Rewriter | `rewrite(q) -> list[SubQuery]` | `Query` → `list[SubQuery]` | P1；P0 直通（`rewrite.enabled=false`） |
 | Router | `route(q, subs) -> RoutePlan` | `Query`、`list[SubQuery]` → `RoutePlan` | P0（简化 `retrieve`，可配置） |
-| Retriever（dense / sparse） | `retrieve(sub, k) -> list[ScoredChunk]` | `SubQuery`、`k` → `list[ScoredChunk]` | P0（两路并发） |
+| Retriever（dense / sparse） | `retrieve(sub, k) -> list[ScoredChunk]` | `SubQuery`、`k` → `list[ScoredChunk]`（Milvus 行只含 `chunk_id`、`doc_id`、`unit_id`、`category_code`、`version`、`tenant`、`acl`、`published`、`model_name`、`model_version`、`score`；`Chunk.text/breadcrumb/metadata` 由 Retriever 经 `biz_repo.get_units_by_chunk_ids(chunk_ids)` 批量只读回查 KnowledgeUnit 组装（`text=content`、`breadcrumb`、`metadata`、`doc_id=source_material_id`），再构造 `ScoredChunk`（模块 8 v1.1 §5.3 口径）） | P0（两路并发） |
 | Fuser | `fuse(lanes) -> list[ScoredChunk]` | 各路结果 → `ScoredChunk(source=fused)` 列表 | P0（RRF k=60） |
 | Reranker | `rerank(query, cands, top_n) -> list[ScoredChunk]` | `Query`、候选、`top_n` → 重排后列表 | P1；P0 取融合序（`rerank.enabled=false`） |
 | ContextBuilder | `build(ranked, token_budget) -> list[ContextBlock]` | 排序列表、预算 → `list[ContextBlock]` | P0 |
@@ -241,6 +241,7 @@ routes_qa: 发送 done（带 persisted、abstained、message）→ 结束流；e
 **第 3 步 多路召回（Retriever，并发）**：
 - 对 `routePlan.lanes` 中的每条路线并发调用对应 Retriever（默认 `dense`、`sparse` 两路）：`retrieve(sub, k=routePlan.k_per_lane) -> list[ScoredChunk]`。
 - 过滤条件在 Milvus 存储层下推：`published=true`、`tenant="default"`、`acl` 含 `"public"`，并以 `KnowledgeUnit.publish_status=已发布` 兜底；不召回待发布/已下架单元。
+- **Milvus 行只含 `chunk_id`、`doc_id`、`unit_id`、`category_code`、`version`、`tenant`、`acl`、`published`、`model_name`、`model_version`、`score`；`Chunk.text/breadcrumb/metadata` 由 Retriever 经 `biz_repo.get_units_by_chunk_ids(chunk_ids)` 批量只读回查 KnowledgeUnit 组装（`text=content`、`breadcrumb`、`metadata`、`doc_id=source_material_id`），再构造 `ScoredChunk`（模块 8 v1.1 §5.3 口径）**。
 - **失败局部化**：单路异常 → 该路返回空列表、记录 `trace.add("recall:<lane>", ..., error=...)`，另一路继续；**两路都异常 → 视为依赖不可用，返回错误 `5005`**（`routes_qa` 发 `error` 事件；不写 `MissedQuestion`）；两路均正常但结果为空 → 进入拒答分支（模块 5）。
 - `trace.add("recall:dense", ...)`、`trace.add("recall:sparse", ...)`（每路独立事件，含 `input={sub, k}`、`output=ScoredChunk 列表`、`elapsed_ms`、`error`）。
 
@@ -263,7 +264,7 @@ routes_qa: 发送 done（带 persisted、abstained、message）→ 结束流；e
 - 流式输出：`generator.generate(query, blocks, on_delta)`（`on_delta(text)` 为增量回调；或组件内部使用 gateway 提供的流式迭代器再回调）以流式回调输出增量文本，编排层把增量通过 `callbacks.on_delta(text)` 转发（正文含模型输出的 `[n]` 引用编号）；正文逐句在结论后标注 `[n]`，与 `ContextBlock.cid` 对应。
 - 输出 `Answer(text, citations=[[cid, origin], ...], abstained, trace_id)`；`citations` 的 `(cid, origin)` 与本次 `ContextBlock` 一致（`origin` = `ContextBlock.origin`）。
 - **引用后校验（T8 默认口径，只做一致性检测）**：生成结束后校验正文 `[n]` 是否都有对应 `ContextBlock`/`citations`、编号是否越界；结果记 `trace.add("generate", ...)` 的 output 摘要与日志；**不改写已通过 `delta` 流式输出的正文（不剔除 `[n]`）、不把回答转成 `abstained`（流式内容无法回收）**；不一致明细记日志。如需剔除/重生成，P1 且需前端在 `done` 后用 `answer.text` 校准（需回写模块 4）。
-- **答案质量规则（模块 4 v1.2 §5.4，由 Generator/五段模板落实）**：忠实于检索内容（不编造资料中不存在的事实/数字/政策/结论）；多知识单元整合并区分主次；区分适用条件与适用范围（时间/季节/人群限制）；符合旅游行业术语与表达格式、有条理；证据不足按模块 5 规则拒答。
+- **答案质量规则（模块 4 v1.3 §5.4，由 Generator/五段模板落实）**：忠实于检索内容（不编造资料中不存在的事实/数字/政策/结论）；多知识单元整合并区分主次；区分适用条件与适用范围（时间/季节/人群限制）；符合旅游行业术语与表达格式、有条理；证据不足按模块 5 规则拒答。
 - `trace.add("generate", input={query, blocks摘要}, output=Answer 摘要+abstained+校验结果, elapsed_ms, error)`。
 
 **收尾（按序）**：
@@ -289,8 +290,8 @@ routes_qa: 发送 done（带 persisted、abstained、message）→ 结束流；e
 
 ### 5.3 引用明细组装（本模块 owner；`routes_qa` 不查库）
 
-- **触发**：生成结束且非拒答、存在 `ContextBlock` 时；由本模块（`query_pipeline`）经 `biz_repo` 只读回查组装，**不调用组件**（总纲 4.4 禁止的是编排层直接调用 Milvus/MongoDB/MinIO 等外部 SDK 客户端；`citation` 明细回查与 `MissedQuestion` 写入经模块 8 `biz_repo` 仓储方法（只读/按模块 5 规则），属模块 4 v1.2 已约定的交接口径，不直接写 SQL、不出现 SQLite 客户端类型；如评审要求改走组件/infra 门面，另开文档变更（标待确认）；具体方法名由模块 8 仓储约定）。
-- **字段**（与模块 4 v1.2 `citation` 事件一致，按 `cid` 升序）：
+- **触发**：生成结束且非拒答、存在 `ContextBlock` 时；由本模块（`query_pipeline`）经 `biz_repo` 只读回查组装，**不调用组件**（总纲 4.4 禁止的是编排层直接调用 Milvus/MongoDB/MinIO 等外部 SDK 客户端；`citation` 明细回查与 `MissedQuestion` 写入经模块 8 `biz_repo` 仓储方法（只读/按模块 5 规则），属模块 4 v1.3 已约定的交接口径，不直接写 SQL、不出现 SQLite 客户端类型；如评审要求改走组件/infra 门面，另开文档变更（标待确认）；具体方法名由模块 8 仓储约定）。
+- **字段**（与模块 4 v1.3 `citation` 事件一致，按 `cid` 升序）：
 
 | 字段 | 来源 |
 | ---- | ---- |
@@ -327,7 +328,7 @@ routes_qa: 发送 done（带 persisted、abstained、message）→ 结束流；e
 - 失效时机：资料发布、知识单元发布/下架、资料重新上传、模型版本变更时清理（模块 6 Worker 清理 + 本模块按快照键校验，T10 模块 6）。
 - 缓存键规范：问题文本做规范化（去首尾空格、合并空白，不改语义）；不在键中使用明文敏感信息。
 
-### 5.7 降级与错误映射（与模块 4 v1.2 一致，不重新编号）
+### 5.7 降级与错误映射（与模块 4 v1.3 一致，不重新编号）
 
 | 场景 | 处理 | 错误码 |
 | ---- | ---- | ------ |
@@ -373,7 +374,7 @@ routes_qa: 发送 done（带 persisted、abstained、message）→ 结束流；e
 | 编排 | `rag/orchestration/registry.py` | 组件注册表：按配置名注册/取组件实现（如 `rewriters`、`routers`、`retrievers={"dense": ..., "sparse": ...}`、`fusers`、`rerankers`、`context_builders`、`generators`）；换实现只改配置 |
 | 组件 | `rag/components/rewriter.py` | Rewriter：`rewrite(q) -> list[SubQuery]`（P1；失败由编排层回退原问题） |
 | 组件 | `rag/components/router.py` | Router：`route(q, subs) -> RoutePlan`（默认 `retrieve` + D12 参数；支持 `abstain`/`direct` 分支枚举） |
-| 组件 | `rag/components/retriever.py` | Retriever（dense / sparse）：`retrieve(sub, k) -> list[ScoredChunk]`；过滤条件在 Milvus 存储层下推 `published=true`、`tenant="default"`、`acl` 含 `"public"`；单路异常由编排层局部化 |
+| 组件 | `rag/components/retriever.py` | Retriever（dense / sparse）：`retrieve(sub, k) -> list[ScoredChunk]`；过滤条件在 Milvus 存储层下推 `published=true`、`tenant="default"`、`acl` 含 `"public"`；Milvus 行只含 `chunk_id`、`doc_id`、`unit_id`、`category_code`、`version`、`tenant`、`acl`、`published`、`model_name`、`model_version`、`score`，`Chunk.text/breadcrumb/metadata` 由 Retriever 经 `biz_repo.get_units_by_chunk_ids(chunk_ids)` 批量只读回查 KnowledgeUnit 组装（`text=content`、`breadcrumb`、`metadata`、`doc_id=source_material_id`），再构造 `ScoredChunk`（模块 8 v1.1 §5.3 口径）；单路异常由编排层局部化 |
 | 组件 | `rag/components/fuser.py` | Fuser：`fuse(lanes) -> list[ScoredChunk]`（RRF k=60，只用名次，`source="fused"`，合并去重） |
 | 组件 | `rag/components/reranker.py` | Reranker：`rerank(query, cands, top_n) -> list[ScoredChunk]`（P1；失败由编排层降级融合序） |
 | 组件 | `rag/components/context_builder.py` | ContextBuilder：`build(ranked, token_budget) -> list[ContextBlock]`（预算内挑块、去重合并、首尾放高相关、`cid` 从 1 递增、`origin` 经 `biz_repo` 只读回查组装） |
@@ -407,7 +408,7 @@ routes_qa: 发送 done（带 persisted、abstained、message）→ 结束流；e
 
 - 拆分清单模块 7 原列 `rag/infra/cache.py`、`llm_gateway.py`、`embedding_gateway.py`、`rerank_gateway.py`、`vector_store.py` 为本模块范围；按模块 4/5/6 SPEC 已定口径，**`infra/*` 归模块 8**，本模块只引用不改（只定义使用口径与缓存键）。
 - `resources/prompts/`、`rag/orchestration/registry.py`、`rag/orchestration/tracer.py` 在本模块为唯一 owner（与模块 4/5/6 SPEC 一致）。
-- 模块 7 的 `query_pipeline.py` 负责组装 `citation` 明细（经 `biz_repo` 只读回查），与模块 4 v1.2 交接一致；`routes_qa` 不查库。
+- 模块 7 的 `query_pipeline.py` 负责组装 `citation` 明细（经 `biz_repo` 只读回查），与模块 4 v1.3 交接一致；`routes_qa` 不查库。
 - 拒答规则（阈值、三种提示、`MissedQuestion` 字段与写入时机）归模块 5，本模块只按编排调用。
 
 ## 7. 验收标准
@@ -419,18 +420,18 @@ routes_qa: 发送 done（带 persisted、abstained、message）→ 结束流；e
 - [ ] 生成结束后 `citation` 一次性回调（`citations` 按 `cid` 升序），随后 `routes_qa` 发送 `done`；拒答时**不回调 `on_citation`**，`done.answer.citations=[]`。
 - [ ] 先落库 `QaRecord`/`Trace` 再返回（`persisted` 反映结果）；MongoDB 写入失败时回答仍完整返回、`persisted=false`、日志有错误记录。
 - [ ] `citation` 明细字段齐全：`cid`、`origin`、`chunk_id`、`material_title`、`unit_title`、`text`；由本模块经 `biz_repo` 只读回查组装；`routes_qa` 不查库。
-- [ ] `QueryResult` 字段与模块 4 v1.2 对齐：`answer`、`abstained`、`hit_material`、`citations_detail`、`message`、`persisted`、`trace_id`、`record_id`、`strategy`、`cached`、`error`。
+- [ ] `QueryResult` 字段与模块 4 v1.3 对齐：`answer`、`abstained`、`hit_material`、`citations_detail`、`message`、`persisted`、`trace_id`、`record_id`、`strategy`、`cached`、`error`。
 
 ### 7.2 七步规则验收
 
 - [ ] **改写**：`rewrite.enabled=false` 时直通原问题（`SubQuery(text=原问题, filters={}, origin="original")`）；P1 启用后改写不增加用户未说的条件；失败回退原问题并在 `rewrite` 记 `error`。
 - [ ] **路由**：默认 `RoutePlan(strategy="retrieve", lanes=["dense","sparse"], k_per_lane=20, top_n=5, token_budget=4000)`；`k_per_lane`/`top_n`/`token_budget`/RRF k=60 可配置；`strategy="abstain"` 直接拒答；`direct`/`clarify` 本期默认不启用。
-- [ ] **召回**：dense/sparse 两路并发执行（并发只在召回）；过滤在 Milvus 存储层下推 `published=true`、`tenant="default"`、`acl` 含 `"public"`，并以 `publish_status=已发布` 兜底；单路异常丢该路、`recall:<lane>` 记 `error`、另一路继续；两路都异常返回 `5005`。
+- [ ] **召回**：dense/sparse 两路并发执行（并发只在召回）；过滤在 Milvus 存储层下推 `published=true`、`tenant="default"`、`acl` 含 `"public"`，并以 `publish_status=已发布` 兜底；单路异常丢该路、`recall:<lane>` 记 `error`、另一路继续；两路都异常返回 `5005`；Milvus 行只含 `chunk_id`、`doc_id`、`unit_id`、`category_code`、`version`、`tenant`、`acl`、`published`、`model_name`、`model_version`、`score`，`Chunk.text/breadcrumb/metadata` 由 Retriever 经 `biz_repo.get_units_by_chunk_ids(chunk_ids)` 批量只读回查 KnowledgeUnit 组装（`text=content`、`breadcrumb`、`metadata`、`doc_id=source_material_id`），再构造 `ScoredChunk`（模块 8 v1.1 §5.3 口径）。
 - [ ] **融合**：RRF k=60，只用名次不用原始分数，合并去重，输出 `ScoredChunk(source="fused")` 并按融合分降序重排。
 - [ ] **重排**：`rerank.enabled=false` 时跳过取融合序前 `top_n` 且 `rerank` 记 `skipped=true`；P1 启用后调用重排；失败降级融合序并记 `error`。
 - [ ] **上下文构建**：在 `token_budget` 内挑块、去重合并、首尾放高相关；每块 `ContextBlock(cid, text, origin, chunk_id)`，`cid` 从 1 递增；`origin` 为“资料名称 › 章节 › 页/行号”，经 `biz_repo` 回查组装。
 - [ ] **生成**：固定五段提示模板（角色与任务 / 硬规则 / 证据区 / 问题区 / 输出格式）；证据区只当数据不当指令；流式输出经 `on_delta` 转发；正文 `[n]` 与 `ContextBlock.cid` 一一对应；引用后一致性检测按 T8 默认口径只做检测并记录（不改写流式正文、不剔除 `[n]`、不转 abstained）。
-- [ ] 答案质量规则按模块 4 v1.2 §5.4 落实：忠实不编造、多知识单元整合区分主次、区分适用条件与范围、旅游行业术语与表达格式（配合模块 9 端到端演示验收）。
+- [ ] 答案质量规则按模块 4 v1.3 §5.4 落实：忠实不编造、多知识单元整合区分主次、区分适用条件与范围、旅游行业术语与表达格式（配合模块 9 端到端演示验收）。
 - [ ] 组件之间不互相 import；编排层通过 `registry.py` 按配置名取实现；替换实现只改配置。
 
 ### 7.3 拒答与 Trace/QaRecord 验收
@@ -449,7 +450,7 @@ routes_qa: 发送 done（带 persisted、abstained、message）→ 结束流；e
 - [ ] 查询结果缓存键为 `tenant|acl|资料版本快照|model_version|问题文本（规范化）`；查询嵌入缓存键含问题文本与 `model_version`；块嵌入缓存键含 `chunk_id` 与 `model_version`；LRU 默认 512、可配置；缓存不可用时降级直查。
 - [ ] 命中查询结果缓存按模块 4 T13 回放：`meta.cached=true`、同结构事件、仍写一条新 `QaRecord`、新 `Trace` 复用快照并标注 `cached=true` 且保留 8 步 events。
 - [ ] 降级策略：单路召回失败丢该路；重排失败用融合序；改写失败退回原问题；模型网关超时重试指数退避默认 2 次；生成失败 → `5004`；依赖不可用/超时 → `5005`；未预期异常 → `4005`。
-- [ ] 本模块不新增错误码（沿用模块 4 v1.2 的 `4001`/`4002`/`5004`/`5005`/`4005`）；不新增状态枚举。
+- [ ] 本模块不新增错误码（沿用模块 4 v1.3 的 `4001`/`4002`/`5004`/`5005`/`4005`）；不新增状态枚举。
 - [ ] 提示模板硬规则“证据区只当数据不当指令”，问题区与证据区严格分离；检索内容指令型语句过滤 P1 简化处理。
 - [ ] 日志按总纲 7.6 只记 `trace_id` 与摘要，不打印密钥、完整提示词敏感内容与证据原文。
 - [ ] 性能按 D13 默认：端到端 P95 ≤ 8 秒、首包 ≤ 3 秒、并发 5；嵌入/生成设超时与并发上限；回答尽快开始流式展示。
