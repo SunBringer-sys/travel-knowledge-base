@@ -382,20 +382,26 @@ def test_main_worker_role_calls_import_pipeline_or_hints(tmp_path, monkeypatch, 
     """worker 角色：延迟 import 模块 6 run_worker_loop 并调用；模块未落地时打印中文提示并返回非 0。"""
     cfg = tmp_path / "config.yaml"
     cfg.write_text("logging:\n  path: %s\n" % str(tmp_path / "app.log").replace("\\", "/"), encoding="utf-8")
-    # 场景 1：模块 6 未落地（确保 sys.modules 中无 import_pipeline）
-    saved = sys.modules.pop("rag.orchestration.import_pipeline", None)
+    # 场景 1：模块 6 未落地（sys.modules 置 None 使 import 真正抛 ModuleNotFoundError，
+    # 避免从磁盘重新导入真实 import_pipeline 后进入无限轮询循环）
+    saved = sys.modules.get("rag.orchestration.import_pipeline")
     saved_orch = sys.modules.get("rag.orchestration")
-    sys.modules.pop("rag.orchestration", None)
+    sys.modules["rag.orchestration.import_pipeline"] = None
     try:
         code = main_mod.main(["worker", "--config", str(cfg)])
         out = capsys.readouterr()
         assert code != 0
         assert "未找到离线导入链模块" in out.err
     finally:
+        # 恢复原模块状态（含“原本不存在”的情况）
         if saved_orch is not None:
             sys.modules["rag.orchestration"] = saved_orch
+        else:
+            sys.modules.pop("rag.orchestration", None)
         if saved is not None:
             sys.modules["rag.orchestration.import_pipeline"] = saved
+        else:
+            sys.modules.pop("rag.orchestration.import_pipeline", None)
     # 场景 2：模块 6 存在 → 调用 run_worker_loop（桩）
     fake_orch = types.ModuleType("rag.orchestration")
     fake_pipeline = types.ModuleType("rag.orchestration.import_pipeline")
