@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>旅游知识库 · 知识库首页</title>
+<!--
+  06 知识库首页 / 问答页（模块 3 · 首页与问答入口）
+  原生 HTML/CSS/JS 同页内联，无构建依赖；由 API 进程静态托管（GET / → index.html）。
+  区块：顶部导航、提问入口区、五类知识范围说明区、示例问题区、回答边界提示区。
+  交互：提交问题/回车 → 非空与长度校验 → 跳转 qa.html?q=<encodeURIComponent(问题)>&ask=1。
+  约束：不调用问答接口，不读写浏览器本地存储，无登录/历史会话/分类浏览入口。
+  示例问题维护约定：示例问题与已发布资料同步维护 —— 已发布资料变化后，由管理员修改
+  下方 EXAMPLE_QUESTIONS 常量，保证示例问题与当前已发布知识内容相符（PRD 5.2.1 业务规则）。
+-->
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #F7F7F7;
+    color: #222222;
+    font-family: "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  /* 顶部导航：左产品名，右说明；无登录入口、无导航菜单 */
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 24px;
+    background: #FFFFFF;
+    border-bottom: 1px solid #D9D9D9;
+  }
+  .topbar .brand { font-size: 20px; font-weight: 600; color: #222222; }
+  .topbar .tagline { font-size: 12px; color: #777777; }
+  .container { max-width: 1080px; margin: 0 auto; padding: 18px 24px 40px; }
+  .panel {
+    background: #FFFFFF;
+    border: 1px solid #D9D9D9;
+    border-radius: 6px;
+    padding: 14px 16px;
+    margin-bottom: 14px;
+  }
+  /* 提问入口区 */
+  .hero {
+    background: #FAFAFA;
+    text-align: center;
+    padding: 26px 24px;
+  }
+  .hero h1 { margin: 0 0 8px; font-size: 24px; font-weight: 600; }
+  .hero .desc { margin: 0 0 14px; font-size: 13px; color: #666666; }
+  .ask-row {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  #question-input {
+    width: 620px;
+    max-width: 100%;
+    height: 44px;
+    padding: 0 14px;
+    font-size: 14px;
+    border: 1px solid #9A9A9A;
+    border-radius: 4px;
+    outline: none;
+    background: #FFFFFF;
+  }
+  #question-input:focus { border-color: #2F6FDE; }
+  .btn-primary {
+    height: 44px;
+    padding: 0 20px;
+    font-size: 14px;
+    color: #FFFFFF;
+    background: #2F6FDE;
+    border: 1px solid #2F6FDE;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .btn-primary:hover { background: #255CC0; }
+  .hero .hint { margin: 10px 0 0; font-size: 12px; color: #777777; }
+  /* 校验提示（空问题/超长），默认隐藏 */
+  .error-msg {
+    margin: 8px auto 0;
+    font-size: 13px;
+    color: #D93025;
+    min-height: 20px;
+  }
+  /* 区块标题与说明 */
+  .section-title {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin: 0 0 10px;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .section-title .sub { font-size: 12px; font-weight: 400; color: #888888; }
+  /* 五类知识范围卡片 */
+  .scope-cards { display: flex; gap: 10px; flex-wrap: wrap; }
+  .scope-card {
+    flex: 1 1 160px;
+    min-width: 150px;
+    padding: 12px;
+    background: #FFFFFF;
+    border: 1px solid #D9D9D9;
+    border-radius: 4px;
+  }
+  .scope-card .name {
+    display: inline-block;
+    margin-bottom: 8px;
+    padding: 1px 8px;
+    font-size: 12px;
+    color: #1E7B34;
+    background: #E8F5EC;
+    border: 1px solid #B7DFC2;
+    border-radius: 10px;
+  }
+  .scope-card .desc { font-size: 12px; color: #555555; }
+  /* 示例问题：静态 5 条，分两行 3+2 */
+  .examples-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .example-chip {
+    padding: 4px 12px;
+    font-size: 13px;
+    color: #333333;
+    background: #FFFFFF;
+    border: 1px solid #C9C9C9;
+    border-radius: 14px;
+    cursor: pointer;
+  }
+  .example-chip:hover { border-color: #2F6FDE; color: #2F6FDE; }
+  /* 回答边界提示区 */
+  .boundary { background: #FAFAFA; border-color: #CCCCCC; }
+  .boundary .title { font-size: 13px; font-weight: 600; color: #333333; margin-bottom: 6px; }
+  .boundary .text { font-size: 12px; color: #555555; }
+</style>
+</head>
+<body>
+  <!-- 顶部导航：左产品名，右说明（单轮问答 ｜ 无需登录 ｜ 依据已发布资料作答并展示引用来源） -->
+  <header class="topbar">
+    <div class="brand">旅游知识库</div>
+    <div class="tagline">单轮问答 ｜ 无需登录 ｜ 依据已发布资料作答并展示引用来源</div>
+  </header>
+
+  <main class="container">
+    <!-- 提问入口区 -->
+    <section class="panel hero" aria-label="提问入口区">
+      <h1>向旅游知识库提问</h1>
+      <p class="desc">覆盖交通、景点、线路、美食、酒店五类已发布旅游资料；回答会展示引用来源，资料不足会明确提示。</p>
+      <div class="ask-row">
+        <input id="question-input" type="text" maxlength="1000" autocomplete="off"
+               placeholder="请输入你的旅游问题，例如：浦东机场怎么去外滩？" aria-label="问题输入框">
+        <button id="submit-btn" class="btn-primary" type="button">提交问题</button>
+      </div>
+      <p class="hint">每次提问为独立的单轮问答，不保留历史会话；无需注册登录。</p>
+      <!-- 校验提示（空问题/超长），默认隐藏 -->
+      <p id="error-msg" class="error-msg" role="alert" style="display: none;"></p>
+    </section>
+
+    <!-- 五类知识范围说明区：卡片由 GET /api/meta/categories 渲染，失败时用本地兜底五类 -->
+    <section class="panel" aria-label="五类知识范围说明区">
+      <h2 class="section-title">知识范围（五类固定，无子分类）</h2>
+      <div id="scope-cards" class="scope-cards"></div>
+    </section>
+
+    <!-- 示例问题区：前端静态配置，分两行 3+2；空数组时不渲染本区 -->
+    <section class="panel" id="examples-section" aria-label="示例问题区">
+      <h2 class="section-title">示例问题 <span class="sub">前端静态配置；点击示例问题可填入输入框并提交。</span></h2>
+      <div id="examples-rows"></div>
+    </section>
+
+    <!-- 回答边界提示区（固定文案） -->
+    <section class="panel boundary" aria-label="回答边界提示区">
+      <div class="title">回答边界</div>
+      <div class="text">仅依据知识库已发布资料作答，不编造资料中不存在的事实、数字、政策与结论。知识库不包含实时票价、实时余票、预订下单、地图导航等信息。</div>
+    </section>
+  </main>
+
+<script>
+/*
+ * 首页脚本（原生 JS，无第三方依赖）
+ * 1) 加载时 GET /api/meta/categories 渲染五类知识范围卡片（按 sort_order 排序；失败/不足 5 条用本地兜底补齐）；
+ * 2) 提交问题/回车：去首尾空格后非空校验（≤ 1000 字）→ 跳转 qa.html?q=<问题>&ask=1；
+ * 3) 示例问题：前端静态配置 5 条，点击填入输入框并直接跳转；
+ * 4) 不调用问答接口，不读写浏览器本地存储，无登录/历史会话/分类浏览入口。
+ */
+(function () {
+  "use strict";
+
+  // 问题长度上限（与 qa.question_max_length=1000 同口径，SPEC T5）
+  var MAX_QUESTION_LENGTH = 1000;
+
+  // 示例问题（前端静态配置，SPEC T3 / 总纲 D7）
+  // 维护约定：示例问题与已发布资料同步维护——已发布资料变化后由管理员修改本常量，
+  // 保证示例问题与当前已发布知识内容相符（PRD 5.2.1 业务规则）。
+  var EXAMPLE_QUESTIONS = [
+    "浦东机场到市区有哪些交通方式？",
+    "西湖的开放时间和游玩看点是什么？",
+    "成都三日游线路怎么安排？",
+    "成都有哪些特色美食？",
+    "西湖周边酒店怎么选？"
+  ];
+
+  // 本地兜底五类（接口失败/不足 5 条时补齐展示；与预置数据口径一致，SPEC T2）
+  var FALLBACK_CATEGORIES = [
+    { code: "transport", name: "交通", description: "交通方式、线路与换乘说明", sort_order: 1 },
+    { code: "attraction", name: "景点", description: "景点介绍、开放时间与游玩看点", sort_order: 2 },
+    { code: "route", name: "线路", description: "多日游线路与行程安排", sort_order: 3 },
+    { code: "food", name: "美食", description: "特色美食与推荐说明", sort_order: 4 },
+    { code: "hotel", name: "酒店", description: "住宿区域与酒店选择说明", sort_order: 5 }
+  ];
+
+  var inputEl = document.getElementById("question-input");
+  var submitBtn = document.getElementById("submit-btn");
+  var errorEl = document.getElementById("error-msg");
+
+  /** 显示校验提示（传空字符串则隐藏）。 */
+  function showError(text) {
+    if (text) {
+      errorEl.textContent = text;
+      errorEl.style.display = "block";
+    } else {
+      errorEl.textContent = "";
+      errorEl.style.display = "none";
+    }
+  }
+
+  /** 跳转到 07 智能问答页：qa.html?q=<URL 编码问题>&ask=1（ask=1 自动发起提问）。 */
+  function jumpToQa(question) {
+    window.location.href = "qa.html?q=" + encodeURIComponent(question) + "&ask=1";
+  }
+
+  /** 校验问题：去首尾空格后非空、长度 ≤ 1000 字；通过返回问题文本，否则返回 null 并提示。 */
+  function validateQuestion(raw) {
+    var question = String(raw || "").trim();
+    if (!question) {
+      // 空问题/纯空白：提示“请输入你的旅游问题”，不跳转
+      showError("请输入你的旅游问题");
+      return null;
+    }
+    if (question.length > MAX_QUESTION_LENGTH) {
+      // 超长：提示“问题不能超过 1000 字”，不跳转
+      showError("问题不能超过 1000 字");
+      return null;
+    }
+    showError("");
+    return question;
+  }
+
+  /** 提交当前输入框中的问题：校验通过后跳转 qa.html。 */
+  function submitQuestion() {
+    var question = validateQuestion(inputEl.value);
+    if (question === null) {
+      return;
+    }
+    jumpToQa(question);
+  }
+
+  /** 按 sort_order 升序排序分类项（返回新数组，不改原数组）。 */
+  function sortByOrder(list) {
+    return list.slice().sort(function (a, b) {
+      var oa = Number(a.sort_order || 0);
+      var ob = Number(b.sort_order || 0);
+      if (oa !== ob) { return oa - ob; }
+      return String(a.code || "").localeCompare(String(b.code || ""));
+    });
+  }
+
+  /** 合并接口返回分类与本地兜底五类：接口项按 sort_order 排序，缺失类别用兜底补齐，最终恒为五类。 */
+  function mergeCategories(apiItems) {
+    var byCode = {};
+    var valid = [];
+    (apiItems || []).forEach(function (item) {
+      if (!item || !item.code) { return; }
+      // 仅接受五类固定编码（防止异常数据混入）
+      var known = FALLBACK_CATEGORIES.some(function (f) { return f.code === item.code; });
+      if (!known || byCode[item.code]) { return; }
+      byCode[item.code] = {
+        code: item.code,
+        name: item.name || "",
+        description: item.description || "",
+        sort_order: Number(item.sort_order || 0)
+      };
+      valid.push(byCode[item.code]);
+    });
+    // 缺失类别用本地兜底补齐（不写回数据）
+    FALLBACK_CATEGORIES.forEach(function (fallback) {
+      if (!byCode[fallback.code]) {
+        byCode[fallback.code] = {
+          code: fallback.code,
+          name: fallback.name,
+          description: fallback.description,
+          sort_order: fallback.sort_order
+        };
+      }
+    });
+    return sortByOrder(Object.keys(byCode).map(function (code) { return byCode[code]; }));
+  }
+
+  /** 渲染五类知识范围卡片（分类名标签 + 分类说明）。 */
+  function renderCategories(items) {
+    var container = document.getElementById("scope-cards");
+    container.innerHTML = "";
+    items.forEach(function (item) {
+      var card = document.createElement("div");
+      card.className = "scope-card";
+      var nameEl = document.createElement("span");
+      nameEl.className = "name";
+      nameEl.textContent = item.name;
+      var descEl = document.createElement("div");
+      descEl.className = "desc";
+      descEl.textContent = item.description;
+      card.appendChild(nameEl);
+      card.appendChild(descEl);
+      container.appendChild(card);
+    });
+  }
+
+  /** 加载五类分类：调 GET /api/meta/categories；失败/超时/数据异常时用本地兜底五类渲染。 */
+  function loadCategories() {
+    var done = false;
+    // 兜底超时：接口 3 秒未返回则先渲染本地兜底，避免阻塞首页
+    var timer = window.setTimeout(function () {
+      if (!done) {
+        done = true;
+        renderCategories(mergeCategories([]));
+      }
+    }, 3000);
+
+    function finish(apiItems) {
+      if (done) { return; }
+      done = true;
+      window.clearTimeout(timer);
+      renderCategories(mergeCategories(apiItems));
+    }
+
+    if (typeof window.fetch !== "function") {
+      // 浏览器不支持 fetch：直接使用本地兜底
+      window.clearTimeout(timer);
+      renderCategories(mergeCategories([]));
+      return;
+    }
+    fetch("/api/meta/categories", { method: "GET", cache: "no-store" })
+      .then(function (resp) {
+        if (!resp.ok) { throw new Error("HTTP " + resp.status); }
+        return resp.json();
+      })
+      .then(function (body) {
+        if (!body || body.code !== 0 || !body.data || !Array.isArray(body.data.items)) {
+          throw new Error("bad payload");
+        }
+        finish(body.data.items);
+      })
+      .catch(function () {
+        // 接口失败：使用本地兜底五类（页面仍可提问）
+        finish([]);
+      });
+  }
+
+  /** 渲染示例问题区：5 条分两行（3+2）；空数组时不渲染本区。 */
+  function renderExamples() {
+    var section = document.getElementById("examples-section");
+    var rowsEl = document.getElementById("examples-rows");
+    rowsEl.innerHTML = "";
+    if (!EXAMPLE_QUESTIONS || EXAMPLE_QUESTIONS.length === 0) {
+      section.style.display = "none";
+      return;
+    }
+    var rows = [EXAMPLE_QUESTIONS.slice(0, 3), EXAMPLE_QUESTIONS.slice(3)];
+    rows.forEach(function (rowItems) {
+      if (!rowItems.length) { return; }
+      var row = document.createElement("div");
+      row.className = "examples-row";
+      rowItems.forEach(function (question) {
+        var chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "example-chip";
+        chip.textContent = question;
+        chip.addEventListener("click", function () {
+          // 点击示例问题：填入输入框并直接跳转（SPEC T6）
+          inputEl.value = question;
+          showError("");
+          jumpToQa(question);
+        });
+        row.appendChild(chip);
+      });
+      rowsEl.appendChild(row);
+    });
+  }
+
+  // 事件绑定：点击 [提交问题] 与输入框回车均触发提交
+  submitBtn.addEventListener("click", submitQuestion);
+  inputEl.addEventListener("keydown", function (event) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      submitQuestion();
+    }
+  });
+  // 输入时清除旧提示
+  inputEl.addEventListener("input", function () {
+    showError("");
+  });
+
+  // 首屏加载：渲染静态区块 + 拉取五类分类
+  renderExamples();
+  loadCategories();
+})();
+</script>
+</body>
+</html>
