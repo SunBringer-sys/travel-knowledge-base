@@ -1,0 +1,914 @@
+{
+  "version": "2.11",
+  "children": [
+    {
+      "type": "frame",
+      "id": "mFc1G",
+      "name": "知识库首页-问答页",
+      "layout": "vertical",
+      "width": 1280,
+      "height": 1400,
+      "fill": "#F7F7F7",
+      "clip": true,
+      "children": [
+        {
+          "type": "frame",
+          "id": "ev1FB",
+          "name": "顶部导航",
+          "width": "fill_container",
+          "padding": [
+            12,
+            24
+          ],
+          "fill": "#FFFFFF",
+          "stroke": {
+            "align": "inside",
+            "thickness": {
+              "bottom": 1
+            },
+            "fill": "#D9D9D9"
+          },
+          "justifyContent": "space_between",
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "text",
+              "id": "LHXXg",
+              "name": "txt-旅游知识库",
+              "fill": "#222222",
+              "content": "旅游知识库",
+              "fontFamily": "Microsoft YaHei",
+              "fontSize": 20,
+              "fontWeight": "600"
+            },
+            {
+              "type": "text",
+              "id": "H3hBh",
+              "name": "txt-单轮问答 ｜ 无需登",
+              "fill": "#777777",
+              "content": "单轮问答 ｜ 无需登录 ｜ 依据已发布资料作答并展示引用来源",
+              "fontFamily": "Microsoft YaHei",
+              "fontSize": 12,
+              "fontWeight": "normal"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "vAqqF",
+          "name": "页面主体",
+          "layout": "vertical",
+          "width": "fill_container",
+          "gap": 14,
+          "padding": [
+            18,
+            24
+          ],
+          "fill": "#F7F7F7",
+          "children": [
+            {
+              "type": "frame",
+              "id": "Tplen",
+              "name": "提问入口区",
+              "layout": "vertical",
+              "width": "fill_container",
+              "gap": 10,
+              "padding": [
+                26,
+                24
+              ],
+              "fill": "#FAFAFA",
+              "cornerRadius": 6,
+              "stroke": {
+                "align": "inside",
+                "thickness": 1,
+                "fill": "#D9D9D9"
+              },
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "UtrAk",
+                  "name": "txt-向旅游知识库提问",
+                  "fill": "#222222",
+                  "content": "向旅游知识库提问",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 24,
+                  "fontWeight": "600",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "textAlign": "center"
+                },
+                {
+                  "type": "text",
+                  "id": "yBPh4",
+                  "name": "txt-覆盖交通、景点、线路",
+                  "fill": "#666666",
+                  "content": "覆盖交通、景点、线路、美食、酒店五类已发布旅游资料；回答会展示引用来源，资料不足会明确提示。",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 13,
+                  "fontWeight": "normal",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "textAlign": "center"
+                },
+                {
+                  "type": "frame",
+                  "id": "Tb5aQ",
+                  "name": "提问输入行",
+                  "gap": 10,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "CtKKo",
+                      "name": "问题输入框",
+                      "width": 620,
+                      "height": 44,
+                      "padding": [
+                        0,
+                        14
+                      ],
+                      "fill": "#FFFFFF",
+                      "cornerRadius": 4,
+                      "stroke": {
+                        "align": "inside",
+                        "thickness": 1,
+                        "fill": "#9A9A9A"
+                      },
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "AzpYi",
+                          "name": "txt-请输入你的旅游问题，",
+                          "fill": "#888888",
+                          "content": "请输入你的旅游问题，例如：浦东机场怎么去外滩？",
+                          "fontFamily": "Microsoft YaHei",
+                          "fontSize": 14,
+                          "fontWeight": "normal",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "djVVP",
+                      "name": "按钮-提交问题",
+                      "padding": [
+                        8,
+                        14
+                      ],
+                      "fill": "#E8E8E8",
+                      "cornerRadius": 4,
+                      "stroke": {
+                        "align": "inside",
+                        "thickness": 1,
+                        "fill": "#9A9A9A"
+                      },
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "isVIf",
+                          "name": "txt-提交问题",
+                          "fill": "#222222",
+                          "content": "提交问题",
+                          "fontFamily": "Microsoft YaHei",
+                          "fontSize": 13,
+                          "fontWeight": "600"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "dfhOw",
+                  "name": "txt-每次提问为独立的单轮",
+                  "fill": "#777777",
+                  "content": "每次提问为独立的单轮问答，不保留历史会话；无需注册登录。",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container",
+                  "textAlign": "center"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "xRNHp",
+              "name": "五类知识范围说明区",
+              "layout": "vertical",
+              "width": "fill_container",
+              "gap": 10,
+              "padding": [
+                14,
+                16
+              ],
+              "fill": "#FFFFFF",
+              "cornerRadius": 4,
+              "stroke": {
+                "align": "inside",
+                "thickness": 1,
+                "fill": "#D9D9D9"
+              },
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "Er2vF",
+                  "name": "标题-知识范围（五类固定，无子分类）",
+                  "gap": 10,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "uzymt",
+                      "name": "txt-知识范围（五类固定，",
+                      "fill": "#222222",
+                      "content": "知识范围（五类固定，无子分类）",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 15,
+                      "fontWeight": "600"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "fSkBj",
+                  "name": "五类范围卡片",
+                  "width": "fill_container",
+                  "gap": 10,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "OHYVy",
+                      "name": "范围-交通",
+                      "layout": "vertical",
+                      "width": "fill_container",
+                      "gap": 8,
+                      "padding": [
+                        12,
+                        12
+                      ],
+                      "fill": "#FFFFFF",
+                      "cornerRadius": 4,
+                      "stroke": {
+                        "align": "inside",
+                        "thickness": 1,
+                        "fill": "#D9D9D9"
+                      },
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "Dg62F",
+                          "name": "状态-交通",
+                          "padding": [
+                            3,
+                            8
+                          ],
+                          "fill": "#E6EFE6",
+                          "cornerRadius": 3,
+                          "stroke": {
+                            "align": "inside",
+                            "thickness": 1,
+                            "fill": "#BBBBBB"
+                          },
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "xVhd3",
+                              "name": "txt-交通",
+                              "fill": "#2F6B2F",
+                              "content": "交通",
+                              "fontFamily": "Microsoft YaHei",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "fhYwx",
+                          "name": "txt-交通方式、线路与换乘",
+                          "fill": "#555555",
+                          "content": "交通方式、线路与换乘说明",
+                          "fontFamily": "Microsoft YaHei",
+                          "fontSize": 12,
+                          "fontWeight": "normal",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "bWgcO",
+                      "name": "范围-景点",
+                      "layout": "vertical",
+                      "width": "fill_container",
+                      "gap": 8,
+                      "padding": [
+                        12,
+                        12
+                      ],
+                      "fill": "#FFFFFF",
+                      "cornerRadius": 4,
+                      "stroke": {
+                        "align": "inside",
+                        "thickness": 1,
+                        "fill": "#D9D9D9"
+                      },
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "KZr9K",
+                          "name": "状态-景点",
+                          "padding": [
+                            3,
+                            8
+                          ],
+                          "fill": "#E6EFE6",
+                          "cornerRadius": 3,
+                          "stroke": {
+                            "align": "inside",
+                            "thickness": 1,
+                            "fill": "#BBBBBB"
+                          },
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "O9Ms6",
+                              "name": "txt-景点",
+                              "fill": "#2F6B2F",
+                              "content": "景点",
+                              "fontFamily": "Microsoft YaHei",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "UKhLF",
+                          "name": "txt-景点介绍、开放时间与",
+                          "fill": "#555555",
+                          "content": "景点介绍、开放时间与游玩看点",
+                          "fontFamily": "Microsoft YaHei",
+                          "fontSize": 12,
+                          "fontWeight": "normal",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "VW8RY",
+                      "name": "范围-线路",
+                      "layout": "vertical",
+                      "width": "fill_container",
+                      "gap": 8,
+                      "padding": [
+                        12,
+                        12
+                      ],
+                      "fill": "#FFFFFF",
+                      "cornerRadius": 4,
+                      "stroke": {
+                        "align": "inside",
+                        "thickness": 1,
+                        "fill": "#D9D9D9"
+                      },
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "M8vh5",
+                          "name": "状态-线路",
+                          "padding": [
+                            3,
+                            8
+                          ],
+                          "fill": "#E6EFE6",
+                          "cornerRadius": 3,
+                          "stroke": {
+                            "align": "inside",
+                            "thickness": 1,
+                            "fill": "#BBBBBB"
+                          },
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "NFY7z",
+                              "name": "txt-线路",
+                              "fill": "#2F6B2F",
+                              "content": "线路",
+                              "fontFamily": "Microsoft YaHei",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "DB6WU",
+                          "name": "txt-多日游线路与行程安排",
+                          "fill": "#555555",
+                          "content": "多日游线路与行程安排",
+                          "fontFamily": "Microsoft YaHei",
+                          "fontSize": 12,
+                          "fontWeight": "normal",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "uws6V",
+                      "name": "范围-美食",
+                      "layout": "vertical",
+                      "width": "fill_container",
+                      "gap": 8,
+                      "padding": [
+                        12,
+                        12
+                      ],
+                      "fill": "#FFFFFF",
+                      "cornerRadius": 4,
+                      "stroke": {
+                        "align": "inside",
+                        "thickness": 1,
+                        "fill": "#D9D9D9"
+                      },
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "hkv8J",
+                          "name": "状态-美食",
+                          "padding": [
+                            3,
+                            8
+                          ],
+                          "fill": "#E6EFE6",
+                          "cornerRadius": 3,
+                          "stroke": {
+                            "align": "inside",
+                            "thickness": 1,
+                            "fill": "#BBBBBB"
+                          },
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "ULDSZ",
+                              "name": "txt-美食",
+                              "fill": "#2F6B2F",
+                              "content": "美食",
+                              "fontFamily": "Microsoft YaHei",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "lMCdA",
+                          "name": "txt-特色美食与推荐说明",
+                          "fill": "#555555",
+                          "content": "特色美食与推荐说明",
+                          "fontFamily": "Microsoft YaHei",
+                          "fontSize": 12,
+                          "fontWeight": "normal",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "jP1mo",
+                      "name": "范围-酒店",
+                      "layout": "vertical",
+                      "width": "fill_container",
+                      "gap": 8,
+                      "padding": [
+                        12,
+                        12
+                      ],
+                      "fill": "#FFFFFF",
+                      "cornerRadius": 4,
+                      "stroke": {
+                        "align": "inside",
+                        "thickness": 1,
+                        "fill": "#D9D9D9"
+                      },
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "LuhZ0",
+                          "name": "状态-酒店",
+                          "padding": [
+                            3,
+                            8
+                          ],
+                          "fill": "#E6EFE6",
+                          "cornerRadius": 3,
+                          "stroke": {
+                            "align": "inside",
+                            "thickness": 1,
+                            "fill": "#BBBBBB"
+                          },
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "gYaHP",
+                              "name": "txt-酒店",
+                              "fill": "#2F6B2F",
+                              "content": "酒店",
+                              "fontFamily": "Microsoft YaHei",
+                              "fontSize": 12,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "id": "giYBP",
+                          "name": "txt-住宿区域与酒店选择说",
+                          "fill": "#555555",
+                          "content": "住宿区域与酒店选择说明",
+                          "fontFamily": "Microsoft YaHei",
+                          "fontSize": 12,
+                          "fontWeight": "normal",
+                          "textGrowth": "fixed-width",
+                          "width": "fill_container"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "m5BZp",
+              "name": "示例问题区",
+              "layout": "vertical",
+              "width": "fill_container",
+              "gap": 10,
+              "padding": [
+                14,
+                16
+              ],
+              "fill": "#FFFFFF",
+              "cornerRadius": 4,
+              "stroke": {
+                "align": "inside",
+                "thickness": 1,
+                "fill": "#D9D9D9"
+              },
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "ZOYKD",
+                  "name": "标题-示例问题",
+                  "gap": 10,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "ZVqAs",
+                      "name": "txt-示例问题",
+                      "fill": "#222222",
+                      "content": "示例问题",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 15,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "M86Lb",
+                      "name": "txt-前端静态配置；点击示",
+                      "fill": "#777777",
+                      "content": "前端静态配置；点击示例问题可填入输入框并提交。",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "PKM6s",
+                  "name": "示例行1",
+                  "gap": 8,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "EZj6I",
+                      "name": "状态-浦东机场到市区有哪些交通方式？",
+                      "padding": [
+                        3,
+                        8
+                      ],
+                      "fill": "#FFFFFF",
+                      "cornerRadius": 3,
+                      "stroke": {
+                        "align": "inside",
+                        "thickness": 1,
+                        "fill": "#BBBBBB"
+                      },
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "q6Am2",
+                          "name": "txt-浦东机场到市区有哪些",
+                          "fill": "#555555",
+                          "content": "浦东机场到市区有哪些交通方式？",
+                          "fontFamily": "Microsoft YaHei",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "VYr8D",
+                      "name": "状态-西湖的开放时间和游玩看点是什么？",
+                      "padding": [
+                        3,
+                        8
+                      ],
+                      "fill": "#FFFFFF",
+                      "cornerRadius": 3,
+                      "stroke": {
+                        "align": "inside",
+                        "thickness": 1,
+                        "fill": "#BBBBBB"
+                      },
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "OostQ",
+                          "name": "txt-西湖的开放时间和游玩",
+                          "fill": "#555555",
+                          "content": "西湖的开放时间和游玩看点是什么？",
+                          "fontFamily": "Microsoft YaHei",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "FK02g",
+                      "name": "状态-成都三日游线路怎么安排？",
+                      "padding": [
+                        3,
+                        8
+                      ],
+                      "fill": "#FFFFFF",
+                      "cornerRadius": 3,
+                      "stroke": {
+                        "align": "inside",
+                        "thickness": 1,
+                        "fill": "#BBBBBB"
+                      },
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "fU8FC",
+                          "name": "txt-成都三日游线路怎么安",
+                          "fill": "#555555",
+                          "content": "成都三日游线路怎么安排？",
+                          "fontFamily": "Microsoft YaHei",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "LQ7VO",
+                  "name": "示例行2",
+                  "gap": 8,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "EfKmC",
+                      "name": "状态-成都有哪些特色美食？",
+                      "padding": [
+                        3,
+                        8
+                      ],
+                      "fill": "#FFFFFF",
+                      "cornerRadius": 3,
+                      "stroke": {
+                        "align": "inside",
+                        "thickness": 1,
+                        "fill": "#BBBBBB"
+                      },
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "VeX9J",
+                          "name": "txt-成都有哪些特色美食？",
+                          "fill": "#555555",
+                          "content": "成都有哪些特色美食？",
+                          "fontFamily": "Microsoft YaHei",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "W5aJa",
+                      "name": "状态-西湖周边酒店怎么选？",
+                      "padding": [
+                        3,
+                        8
+                      ],
+                      "fill": "#FFFFFF",
+                      "cornerRadius": 3,
+                      "stroke": {
+                        "align": "inside",
+                        "thickness": 1,
+                        "fill": "#BBBBBB"
+                      },
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "gvehE",
+                          "name": "txt-西湖周边酒店怎么选？",
+                          "fill": "#555555",
+                          "content": "西湖周边酒店怎么选？",
+                          "fontFamily": "Microsoft YaHei",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "SyZoj",
+              "name": "回答边界提示",
+              "layout": "vertical",
+              "width": "fill_container",
+              "gap": 6,
+              "padding": [
+                12,
+                16
+              ],
+              "fill": "#FAFAFA",
+              "cornerRadius": 4,
+              "stroke": {
+                "align": "inside",
+                "thickness": 1,
+                "fill": "#CCCCCC"
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "id": "iphDJ",
+                  "name": "txt-回答边界",
+                  "fill": "#333333",
+                  "content": "回答边界",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 13,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "text",
+                  "id": "ZwyYE",
+                  "name": "txt-仅依据知识库已发布资",
+                  "fill": "#555555",
+                  "content": "仅依据知识库已发布资料作答，不编造资料中不存在的事实、数字、政策与结论。知识库不包含实时票价、实时余票、预订下单、地图导航等信息。",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "skF6I",
+              "name": "页面标注（评审说明，非界面元素）",
+              "layout": "vertical",
+              "width": "fill_container",
+              "gap": 6,
+              "padding": [
+                14,
+                16
+              ],
+              "fill": "#FAFAFA",
+              "cornerRadius": 4,
+              "stroke": {
+                "align": "inside",
+                "thickness": 1,
+                "fill": "#BBBBBB"
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "id": "aiL94",
+                  "name": "txt-页面标注（评审说明，",
+                  "fill": "#333333",
+                  "content": "页面标注（评审说明，非界面元素）",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 13,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "text",
+                  "id": "qnj2I",
+                  "name": "txt-· 页面名称：知识库",
+                  "fill": "#555555",
+                  "content": "· 页面名称：知识库首页 / 问答页（提问入口）；用户端页面，无需登录。",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container"
+                },
+                {
+                  "type": "text",
+                  "id": "tTucB",
+                  "name": "txt-· 区块：问题输入框",
+                  "fill": "#555555",
+                  "content": "· 区块：问题输入框、提交按钮、五类知识范围说明、示例问题、回答边界提示。",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container"
+                },
+                {
+                  "type": "text",
+                  "id": "fjSpv",
+                  "name": "txt-· [提交问题] 或",
+                  "fill": "#555555",
+                  "content": "· [提交问题] 或点击示例问题 → 智能问答页（结果页），发起单轮提问。",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container"
+                },
+                {
+                  "type": "text",
+                  "id": "KMwMG",
+                  "name": "txt-· 首页仅展示已发布",
+                  "fill": "#555555",
+                  "content": "· 首页仅展示已发布知识支持的范围说明；示例问题需与当前已发布知识内容相符。",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container"
+                },
+                {
+                  "type": "text",
+                  "id": "BLMsP",
+                  "name": "txt-· 不提供历史会话、",
+                  "fill": "#555555",
+                  "content": "· 不提供历史会话、个人中心、登录入口。",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1087 @@
+{
+  "version": "2.11",
+  "children": [
+    {
+      "type": "frame",
+      "id": "vjtui",
+      "name": "资料上传页",
+      "width": 1440,
+      "height": 1320,
+      "fill": "#FFFFFF",
+      "clip": true,
+      "children": [
+        {
+          "type": "frame",
+          "id": "G5NQm",
+          "name": "左侧导航",
+          "layout": "vertical",
+          "width": 220,
+          "height": "fill_container",
+          "gap": 8,
+          "padding": [
+            24,
+            16
+          ],
+          "fill": "#F5F5F5",
+          "stroke": {
+            "align": "inside",
+            "thickness": {
+              "right": 1
+            },
+            "fill": "#D9D9D9"
+          },
+          "children": [
+            {
+              "type": "text",
+              "id": "aV6GH",
+              "name": "txt-旅游知识库 · 管理",
+              "fill": "#222222",
+              "content": "旅游知识库 · 管理端",
+              "fontFamily": "Microsoft YaHei",
+              "fontSize": 18,
+              "fontWeight": "600",
+              "textGrowth": "fixed-width",
+              "width": "fill_container"
+            },
+            {
+              "type": "text",
+              "id": "MewHF",
+              "name": "txt-资料与知识单元管理",
+              "fill": "#888888",
+              "content": "资料与知识单元管理",
+              "fontFamily": "Microsoft YaHei",
+              "fontSize": 12,
+              "fontWeight": "normal",
+              "textGrowth": "fixed-width",
+              "width": "fill_container"
+            },
+            {
+              "type": "frame",
+              "id": "Kb4ov",
+              "name": "菜单",
+              "layout": "vertical",
+              "width": "fill_container",
+              "gap": 8,
+              "padding": [
+                14,
+                0,
+                0,
+                0
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "id": "SHJL3",
+                  "name": "menu-资料管理",
+                  "fill": "#111111",
+                  "content": "资料管理",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 14,
+                  "fontWeight": "600",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container"
+                },
+                {
+                  "type": "text",
+                  "id": "ZWg2X",
+                  "name": "menu-知识单元",
+                  "fill": "#666666",
+                  "content": "知识单元",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 14,
+                  "fontWeight": "normal",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "unpAx",
+          "name": "主内容区",
+          "layout": "vertical",
+          "width": "fill_container",
+          "height": "fill_container",
+          "gap": 14,
+          "padding": [
+            20,
+            24
+          ],
+          "fill": "#FFFFFF",
+          "children": [
+            {
+              "type": "frame",
+              "id": "D8PpU",
+              "name": "面包屑行",
+              "width": "fill_container",
+              "justifyContent": "space_between",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "pInhg",
+                  "name": "面包屑",
+                  "fill": "#888888",
+                  "content": "资料管理 / 资料上传",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "vAeiS",
+              "name": "页头",
+              "width": "fill_container",
+              "justifyContent": "space_between",
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "UJClx",
+                  "name": "页面标题",
+                  "fill": "#222222",
+                  "content": "资料上传",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 22,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "frame",
+                  "id": "jnJQH",
+                  "name": "页头操作区",
+                  "gap": 10,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "bWkAp",
+                      "name": "按钮-← 返回资料列表",
+                      "padding": [
+                        8,
+                        14
+                      ],
+                      "fill": "#FFFFFF",
+                      "cornerRadius": 4,
+                      "stroke": {
+                        "align": "inside",
+                        "thickness": 1,
+                        "fill": "#9A9A9A"
+                      },
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "zsE6q",
+                          "name": "txt-← 返回资料列表",
+                          "fill": "#222222",
+                          "content": "← 返回资料列表",
+                          "fontFamily": "Microsoft YaHei",
+                          "fontSize": 13,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "qUCNI",
+              "name": "页面主体",
+              "layout": "vertical",
+              "width": "fill_container",
+              "gap": 14,
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "ul3QK",
+                  "name": "上传表单区",
+                  "layout": "vertical",
+                  "width": 860,
+                  "gap": 12,
+                  "padding": [
+                    16,
+                    20
+                  ],
+                  "fill": "#FFFFFF",
+                  "cornerRadius": 4,
+                  "stroke": {
+                    "align": "inside",
+                    "thickness": 1,
+                    "fill": "#D9D9D9"
+                  },
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "GX7vZ",
+                      "name": "标题-上传旅游资料",
+                      "gap": 10,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "HV7QH",
+                          "name": "txt-上传旅游资料",
+                          "fill": "#222222",
+                          "content": "上传旅游资料",
+                          "fontFamily": "Microsoft YaHei",
+                          "fontSize": 15,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "text",
+                          "id": "r8CVH",
+                          "name": "txt-带 * 为必填项；资",
+                          "fill": "#777777",
+                          "content": "带 * 为必填项；资料格式以 Markdown 为主，PDF 可选。",
+                          "fontFamily": "Microsoft YaHei",
+                          "fontSize": 12,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "fvroM",
+                      "name": "表单项-分类",
+                      "gap": 10,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "la3BU",
+                          "name": "txt-资料分类 *",
+                          "fill": "#333333",
+                          "content": "资料分类 *",
+                          "fontFamily": "Microsoft YaHei",
+                          "fontSize": 13,
+                          "fontWeight": "normal",
+                          "width": 110
+                        },
+                        {
+                          "type": "frame",
+                          "id": "gDzsG",
+                          "name": "分类单选组",
+                          "gap": 8,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "mQRBA",
+                              "name": "状态-○ 交通",
+                              "padding": [
+                                3,
+                                8
+                              ],
+                              "fill": "#FFFFFF",
+                              "cornerRadius": 3,
+                              "stroke": {
+                                "align": "inside",
+                                "thickness": 1,
+                                "fill": "#BBBBBB"
+                              },
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "Op1YP",
+                                  "name": "txt-○ 交通",
+                                  "fill": "#555555",
+                                  "content": "○ 交通",
+                                  "fontFamily": "Microsoft YaHei",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "jf7cQ",
+                              "name": "状态-○ 景点",
+                              "padding": [
+                                3,
+                                8
+                              ],
+                              "fill": "#FFFFFF",
+                              "cornerRadius": 3,
+                              "stroke": {
+                                "align": "inside",
+                                "thickness": 1,
+                                "fill": "#BBBBBB"
+                              },
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "UdB11",
+                                  "name": "txt-○ 景点",
+                                  "fill": "#555555",
+                                  "content": "○ 景点",
+                                  "fontFamily": "Microsoft YaHei",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "tIMoc",
+                              "name": "状态-○ 线路",
+                              "padding": [
+                                3,
+                                8
+                              ],
+                              "fill": "#FFFFFF",
+                              "cornerRadius": 3,
+                              "stroke": {
+                                "align": "inside",
+                                "thickness": 1,
+                                "fill": "#BBBBBB"
+                              },
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "G1aae",
+                                  "name": "txt-○ 线路",
+                                  "fill": "#555555",
+                                  "content": "○ 线路",
+                                  "fontFamily": "Microsoft YaHei",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "utWNF",
+                              "name": "状态-○ 美食",
+                              "padding": [
+                                3,
+                                8
+                              ],
+                              "fill": "#FFFFFF",
+                              "cornerRadius": 3,
+                              "stroke": {
+                                "align": "inside",
+                                "thickness": 1,
+                                "fill": "#BBBBBB"
+                              },
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "Fd5AO",
+                                  "name": "txt-○ 美食",
+                                  "fill": "#555555",
+                                  "content": "○ 美食",
+                                  "fontFamily": "Microsoft YaHei",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "JCAka",
+                              "name": "状态-○ 酒店",
+                              "padding": [
+                                3,
+                                8
+                              ],
+                              "fill": "#FFFFFF",
+                              "cornerRadius": 3,
+                              "stroke": {
+                                "align": "inside",
+                                "thickness": 1,
+                                "fill": "#BBBBBB"
+                              },
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "wiipX",
+                                  "name": "txt-○ 酒店",
+                                  "fill": "#555555",
+                                  "content": "○ 酒店",
+                                  "fontFamily": "Microsoft YaHei",
+                                  "fontSize": 12,
+                                  "fontWeight": "normal"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "KvwZg",
+                      "name": "txt-每次上传只能选择一个",
+                      "fill": "#777777",
+                      "content": "每次上传只能选择一个分类；分类固定五类，不设子分类。",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 12,
+                      "fontWeight": "normal",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "e6qDP",
+                      "name": "表单项-名称",
+                      "gap": 10,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "BA2nB",
+                          "name": "txt-资料名称 *",
+                          "fill": "#333333",
+                          "content": "资料名称 *",
+                          "fontFamily": "Microsoft YaHei",
+                          "fontSize": 13,
+                          "fontWeight": "normal",
+                          "width": 110
+                        },
+                        {
+                          "type": "frame",
+                          "id": "JRbmV",
+                          "name": "输入-资料名称",
+                          "width": 420,
+                          "height": 36,
+                          "padding": [
+                            0,
+                            10
+                          ],
+                          "fill": "#FFFFFF",
+                          "cornerRadius": 3,
+                          "stroke": {
+                            "align": "inside",
+                            "thickness": 1,
+                            "fill": "#BDBDBD"
+                          },
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "PHFUt",
+                              "name": "txt-请输入资料名称（如：",
+                              "fill": "#888888",
+                              "content": "请输入资料名称（如：上海交通指南）",
+                              "fontFamily": "Microsoft YaHei",
+                              "fontSize": 13,
+                              "fontWeight": "normal",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "DxIQs",
+                      "name": "表单项-说明",
+                      "gap": 10,
+                      "alignItems": "start",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "S7Zhi",
+                          "name": "txt-资料说明",
+                          "fill": "#333333",
+                          "content": "资料说明",
+                          "fontFamily": "Microsoft YaHei",
+                          "fontSize": 13,
+                          "fontWeight": "normal",
+                          "width": 110
+                        },
+                        {
+                          "type": "frame",
+                          "id": "dfhKH",
+                          "name": "输入-资料说明",
+                          "width": 520,
+                          "height": 70,
+                          "padding": [
+                            8,
+                            10
+                          ],
+                          "fill": "#FFFFFF",
+                          "cornerRadius": 3,
+                          "stroke": {
+                            "align": "inside",
+                            "thickness": 1,
+                            "fill": "#BDBDBD"
+                          },
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "gUEUx",
+                              "name": "txt-选填：补充资料内容说",
+                              "fill": "#888888",
+                              "content": "选填：补充资料内容说明",
+                              "fontFamily": "Microsoft YaHei",
+                              "fontSize": 13,
+                              "fontWeight": "normal",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "qzibr",
+                      "name": "表单项-文件",
+                      "gap": 10,
+                      "alignItems": "start",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "JUZBV",
+                          "name": "txt-上传文件 *",
+                          "fill": "#333333",
+                          "content": "上传文件 *",
+                          "fontFamily": "Microsoft YaHei",
+                          "fontSize": 13,
+                          "fontWeight": "normal",
+                          "width": 110
+                        },
+                        {
+                          "type": "frame",
+                          "id": "eQJDs",
+                          "name": "文件拖拽选择区",
+                          "layout": "vertical",
+                          "width": 520,
+                          "height": 110,
+                          "gap": 8,
+                          "padding": [
+                            16,
+                            12
+                          ],
+                          "fill": "#FAFAFA",
+                          "stroke": {
+                            "align": "inside",
+                            "thickness": 1,
+                            "fill": "#BDBDBD"
+                          },
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "SDwoy",
+                              "name": "txt-点击选择文件，或将 ",
+                              "fill": "#555555",
+                              "content": "点击选择文件，或将 Markdown 文件拖拽到此处",
+                              "fontFamily": "Microsoft YaHei",
+                              "fontSize": 13,
+                              "fontWeight": "normal",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "textAlign": "center"
+                            },
+                            {
+                              "type": "text",
+                              "id": "uIq8j",
+                              "name": "txt-支持 .md（Mar",
+                              "fill": "#888888",
+                              "content": "支持 .md（Markdown 为主）；.pdf（PDF 可选，是否启用解析待确认）",
+                              "fontFamily": "Microsoft YaHei",
+                              "fontSize": 12,
+                              "fontWeight": "normal",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "textAlign": "center"
+                            },
+                            {
+                              "type": "text",
+                              "id": "Z1R0C",
+                              "name": "txt-已选择文件：未选择文",
+                              "fill": "#555555",
+                              "content": "已选择文件：未选择文件",
+                              "fontFamily": "Microsoft YaHei",
+                              "fontSize": 12,
+                              "fontWeight": "normal",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container",
+                              "textAlign": "center"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "jmshx",
+                      "name": "txt-文件格式与大小以上传",
+                      "fill": "#777777",
+                      "content": "文件格式与大小以上传校验为准；资料上传后自动进入解析，解析在后台进行。",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 12,
+                      "fontWeight": "normal",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "ZDIbg",
+                      "name": "表单操作",
+                      "gap": 10,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "ythZU",
+                          "name": "按钮-提交",
+                          "padding": [
+                            8,
+                            14
+                          ],
+                          "fill": "#E8E8E8",
+                          "cornerRadius": 4,
+                          "stroke": {
+                            "align": "inside",
+                            "thickness": 1,
+                            "fill": "#9A9A9A"
+                          },
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "X6Tyh",
+                              "name": "txt-提交",
+                              "fill": "#222222",
+                              "content": "提交",
+                              "fontFamily": "Microsoft YaHei",
+                              "fontSize": 13,
+                              "fontWeight": "600"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "kc3Nr",
+                          "name": "按钮-取消",
+                          "padding": [
+                            8,
+                            14
+                          ],
+                          "fill": "#FFFFFF",
+                          "cornerRadius": 4,
+                          "stroke": {
+                            "align": "inside",
+                            "thickness": 1,
+                            "fill": "#9A9A9A"
+                          },
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "PusTU",
+                              "name": "txt-取消",
+                              "fill": "#222222",
+                              "content": "取消",
+                              "fontFamily": "Microsoft YaHei",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "x8bhk",
+                  "name": "上传结果提示示例",
+                  "layout": "vertical",
+                  "width": "fill_container",
+                  "gap": 10,
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "mERDu",
+                      "name": "标题-上传结果提示（状态示例）",
+                      "gap": 10,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "cLRkO",
+                          "name": "txt-上传结果提示（状态示",
+                          "fill": "#222222",
+                          "content": "上传结果提示（状态示例）",
+                          "fontFamily": "Microsoft YaHei",
+                          "fontSize": 15,
+                          "fontWeight": "600"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "l9cRI",
+                      "name": "状态并排",
+                      "gap": 12,
+                      "alignItems": "top",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "spQtK",
+                          "name": "状态示例-上传成功 → 已创建解析任务",
+                          "layout": "vertical",
+                          "width": "fill_container",
+                          "gap": 6,
+                          "padding": [
+                            12,
+                            14
+                          ],
+                          "fill": "#FFFFFF",
+                          "cornerRadius": 4,
+                          "stroke": {
+                            "align": "inside",
+                            "thickness": 1,
+                            "fill": "#BDBDBD"
+                          },
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "GWLQt",
+                              "name": "txt-上传成功 → 已创建",
+                              "fill": "#333333",
+                              "content": "上传成功 → 已创建解析任务",
+                              "fontFamily": "Microsoft YaHei",
+                              "fontSize": 13,
+                              "fontWeight": "600"
+                            },
+                            {
+                              "type": "text",
+                              "id": "ZdsHN",
+                              "name": "txt-资料已上传，已创建解",
+                              "fill": "#555555",
+                              "content": "资料已上传，已创建解析任务。",
+                              "fontFamily": "Microsoft YaHei",
+                              "fontSize": 12,
+                              "fontWeight": "normal",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container"
+                            },
+                            {
+                              "type": "text",
+                              "id": "fm6ka",
+                              "name": "txt-当前解析状态：待解析",
+                              "fill": "#555555",
+                              "content": "当前解析状态：待解析（import_job：待执行）",
+                              "fontFamily": "Microsoft YaHei",
+                              "fontSize": 12,
+                              "fontWeight": "normal",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container"
+                            },
+                            {
+                              "type": "text",
+                              "id": "nHs4b",
+                              "name": "txt-操作：[查看资料详情",
+                              "fill": "#555555",
+                              "content": "操作：[查看资料详情] [返回资料列表]",
+                              "fontFamily": "Microsoft YaHei",
+                              "fontSize": 12,
+                              "fontWeight": "normal",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "B6XtI",
+                          "name": "状态示例-上传失败 / 校验失败",
+                          "layout": "vertical",
+                          "width": "fill_container",
+                          "gap": 6,
+                          "padding": [
+                            12,
+                            14
+                          ],
+                          "fill": "#FFFFFF",
+                          "cornerRadius": 4,
+                          "stroke": {
+                            "align": "inside",
+                            "thickness": 1,
+                            "fill": "#BDBDBD"
+                          },
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "qgubW",
+                              "name": "txt-上传失败 / 校验失",
+                              "fill": "#333333",
+                              "content": "上传失败 / 校验失败",
+                              "fontFamily": "Microsoft YaHei",
+                              "fontSize": 13,
+                              "fontWeight": "600"
+                            },
+                            {
+                              "type": "text",
+                              "id": "BQwPg",
+                              "name": "txt-未选择文件：请选择要",
+                              "fill": "#555555",
+                              "content": "未选择文件：请选择要上传的资料文件。",
+                              "fontFamily": "Microsoft YaHei",
+                              "fontSize": 12,
+                              "fontWeight": "normal",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container"
+                            },
+                            {
+                              "type": "text",
+                              "id": "mO2v5",
+                              "name": "txt-格式不支持：仅支持 ",
+                              "fill": "#555555",
+                              "content": "格式不支持：仅支持 Markdown（.md），PDF 可选。",
+                              "fontFamily": "Microsoft YaHei",
+                              "fontSize": 12,
+                              "fontWeight": "normal",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container"
+                            },
+                            {
+                              "type": "text",
+                              "id": "yC3Il",
+                              "name": "txt-未选择分类：请选择资",
+                              "fill": "#555555",
+                              "content": "未选择分类：请选择资料分类。",
+                              "fontFamily": "Microsoft YaHei",
+                              "fontSize": 12,
+                              "fontWeight": "normal",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "oh3uj",
+                          "name": "状态示例-解析失败（资料详情页可见）",
+                          "layout": "vertical",
+                          "width": "fill_container",
+                          "gap": 6,
+                          "padding": [
+                            12,
+                            14
+                          ],
+                          "fill": "#FFFFFF",
+                          "cornerRadius": 4,
+                          "stroke": {
+                            "align": "inside",
+                            "thickness": 1,
+                            "fill": "#BDBDBD"
+                          },
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "JozdW",
+                              "name": "txt-解析失败（资料详情页",
+                              "fill": "#333333",
+                              "content": "解析失败（资料详情页可见）",
+                              "fontFamily": "Microsoft YaHei",
+                              "fontSize": 13,
+                              "fontWeight": "600"
+                            },
+                            {
+                              "type": "text",
+                              "id": "o7Om2",
+                              "name": "txt-解析状态：解析失败",
+                              "fill": "#555555",
+                              "content": "解析状态：解析失败",
+                              "fontFamily": "Microsoft YaHei",
+                              "fontSize": 12,
+                              "fontWeight": "normal",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container"
+                            },
+                            {
+                              "type": "text",
+                              "id": "JuLvD",
+                              "name": "txt-失败原因：文件编码无",
+                              "fill": "#555555",
+                              "content": "失败原因：文件编码无法识别",
+                              "fontFamily": "Microsoft YaHei",
+                              "fontSize": 12,
+                              "fontWeight": "normal",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container"
+                            },
+                            {
+                              "type": "text",
+                              "id": "uoe8n",
+                              "name": "txt-处理：重新上传该资料",
+                              "fill": "#555555",
+                              "content": "处理：重新上传该资料（生成新版本 v2）。",
+                              "fontFamily": "Microsoft YaHei",
+                              "fontSize": 12,
+                              "fontWeight": "normal",
+                              "textGrowth": "fixed-width",
+                              "width": "fill_container"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "QBRuN",
+                  "name": "页面标注（评审说明，非界面元素）",
+                  "layout": "vertical",
+                  "width": "fill_container",
+                  "gap": 6,
+                  "padding": [
+                    14,
+                    16
+                  ],
+                  "fill": "#FAFAFA",
+                  "cornerRadius": 4,
+                  "stroke": {
+                    "align": "inside",
+                    "thickness": 1,
+                    "fill": "#BBBBBB"
+                  },
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "zrLec",
+                      "name": "txt-页面标注（评审说明，",
+                      "fill": "#333333",
+                      "content": "页面标注（评审说明，非界面元素）",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 13,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "a4f6V",
+                      "name": "txt-· 页面名称：资料上",
+                      "fill": "#555555",
+                      "content": "· 页面名称：资料上传页（旅游资料上传页）；路径建议 /admin/materials/upload。",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 12,
+                      "fontWeight": "normal",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container"
+                    },
+                    {
+                      "type": "text",
+                      "id": "f0okg",
+                      "name": "txt-· 表单字段：资料分",
+                      "fill": "#555555",
+                      "content": "· 表单字段：资料分类（必填，五类固定）、资料名称（必填）、资料说明（选填）、上传文件（必填，Markdown 为主，PDF 可选）。",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 12,
+                      "fontWeight": "normal",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container"
+                    },
+                    {
+                      "type": "text",
+                      "id": "vA8dU",
+                      "name": "txt-· [提交]：提交后",
+                      "fill": "#555555",
+                      "content": "· [提交]：提交后创建资料并投递解析任务，解析状态流转 待解析 → 解析中 → 解析完成 / 解析失败（import_job 任务状态）。",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 12,
+                      "fontWeight": "normal",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container"
+                    },
+                    {
+                      "type": "text",
+                      "id": "nAd2V",
+                      "name": "txt-· [取消] → 返",
+                      "fill": "#555555",
+                      "content": "· [取消] → 返回资料列表页。",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 12,
+                      "fontWeight": "normal",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container"
+                    },
+                    {
+                      "type": "text",
+                      "id": "WU4qg",
+                      "name": "txt-· 重新上传同一资料",
+                      "fill": "#555555",
+                      "content": "· 重新上传同一资料：生成新版本（v1 → v2 递增）；旧版本已发布知识单元自动下架（保留记录），新解析出的知识单元为“待发布”。",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 12,
+                      "fontWeight": "normal",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container"
+                    },
+                    {
+                      "type": "text",
+                      "id": "jOl3f",
+                      "name": "txt-· 本页不提供资料编",
+                      "fill": "#555555",
+                      "content": "· 本页不提供资料编辑、删除、替换入口；解析失败通过重新上传触发重新解析。",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 12,
+                      "fontWeight": "normal",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "MTorf",
+              "name": "底部流程与跳转说明",
+              "width": "fill_container",
+              "padding": [
+                10,
+                16
+              ],
+              "fill": "#F7F7F7",
+              "cornerRadius": 4,
+              "stroke": {
+                "align": "inside",
+                "thickness": 1,
+                "fill": "#CCCCCC"
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "id": "cHycT",
+                  "name": "txt-跳转：资料上传页 →",
+                  "fill": "#555555",
+                  "content": "跳转：资料上传页 →[提交] 创建资料并投递解析任务（待解析，import_job 待执行）；→[查看资料详情] 资料详情页；→[取消]/[返回资料列表] 资料列表页。",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

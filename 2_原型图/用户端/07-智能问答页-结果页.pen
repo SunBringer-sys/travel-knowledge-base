@@ -1,0 +1,1047 @@
+{
+  "version": "2.11",
+  "children": [
+    {
+      "type": "frame",
+      "id": "Toc6u",
+      "name": "智能问答页-结果页",
+      "layout": "vertical",
+      "width": 1280,
+      "height": 2200,
+      "fill": "#F7F7F7",
+      "clip": true,
+      "children": [
+        {
+          "type": "frame",
+          "id": "uQ4aN",
+          "name": "顶部导航",
+          "width": "fill_container",
+          "padding": [
+            12,
+            24
+          ],
+          "fill": "#FFFFFF",
+          "stroke": {
+            "align": "inside",
+            "thickness": {
+              "bottom": 1
+            },
+            "fill": "#D9D9D9"
+          },
+          "justifyContent": "space_between",
+          "alignItems": "center",
+          "children": [
+            {
+              "type": "text",
+              "id": "bhEfZ",
+              "name": "txt-旅游知识库",
+              "fill": "#222222",
+              "content": "旅游知识库",
+              "fontFamily": "Microsoft YaHei",
+              "fontSize": 20,
+              "fontWeight": "600"
+            },
+            {
+              "type": "text",
+              "id": "RV9WB",
+              "name": "txt-单轮问答 ｜ 无需登",
+              "fill": "#777777",
+              "content": "单轮问答 ｜ 无需登录 ｜ 回答仅依据已发布资料",
+              "fontFamily": "Microsoft YaHei",
+              "fontSize": 12,
+              "fontWeight": "normal"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "PztJI",
+          "name": "页面主体",
+          "layout": "vertical",
+          "width": "fill_container",
+          "gap": 14,
+          "padding": [
+            18,
+            24
+          ],
+          "fill": "#F7F7F7",
+          "children": [
+            {
+              "type": "frame",
+              "id": "EwpXy",
+              "name": "重新提问入口区",
+              "width": "fill_container",
+              "gap": 10,
+              "padding": [
+                12,
+                16
+              ],
+              "fill": "#FAFAFA",
+              "cornerRadius": 4,
+              "stroke": {
+                "align": "inside",
+                "thickness": 1,
+                "fill": "#D9D9D9"
+              },
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "s8khQ",
+                  "name": "问题输入框",
+                  "width": 620,
+                  "height": 42,
+                  "padding": [
+                    0,
+                    14
+                  ],
+                  "fill": "#FFFFFF",
+                  "cornerRadius": 4,
+                  "stroke": {
+                    "align": "inside",
+                    "thickness": 1,
+                    "fill": "#9A9A9A"
+                  },
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "Hopdr",
+                      "name": "txt-继续提问：请输入新的",
+                      "fill": "#888888",
+                      "content": "继续提问：请输入新的问题……",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 14,
+                      "fontWeight": "normal",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "bS8u4",
+                  "name": "按钮-重新提问",
+                  "padding": [
+                    8,
+                    14
+                  ],
+                  "fill": "#E8E8E8",
+                  "cornerRadius": 4,
+                  "stroke": {
+                    "align": "inside",
+                    "thickness": 1,
+                    "fill": "#9A9A9A"
+                  },
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "n0iis",
+                      "name": "txt-重新提问",
+                      "fill": "#222222",
+                      "content": "重新提问",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 13,
+                      "fontWeight": "600"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "Oabhf",
+                  "name": "txt-每次提问独立处理，不",
+                  "fill": "#777777",
+                  "content": "每次提问独立处理，不读取上一轮上下文",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "OXVSF",
+              "name": "用户问题气泡",
+              "layout": "vertical",
+              "width": 760,
+              "gap": 4,
+              "padding": [
+                10,
+                14
+              ],
+              "fill": "#EFEFEF",
+              "cornerRadius": 4,
+              "stroke": {
+                "align": "inside",
+                "thickness": 1,
+                "fill": "#C9C9C9"
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "id": "EP1GT",
+                  "name": "txt-用户问题",
+                  "fill": "#888888",
+                  "content": "用户问题",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 12,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "text",
+                  "id": "SOi0t",
+                  "name": "txt-浦东机场怎么去外滩？",
+                  "fill": "#222222",
+                  "content": "浦东机场怎么去外滩？",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 15,
+                  "fontWeight": "600",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "MtaDB",
+              "name": "答案区",
+              "layout": "vertical",
+              "width": "fill_container",
+              "gap": 10,
+              "padding": [
+                14,
+                16
+              ],
+              "fill": "#FFFFFF",
+              "cornerRadius": 4,
+              "stroke": {
+                "align": "inside",
+                "thickness": 1,
+                "fill": "#D9D9D9"
+              },
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "qq5E3",
+                  "name": "标题-回答（流式逐步展示）",
+                  "gap": 10,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "vh6ED",
+                      "name": "txt-回答（流式逐步展示）",
+                      "fill": "#222222",
+                      "content": "回答（流式逐步展示）",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 15,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "hqcyj",
+                      "name": "txt-回答以流式方式逐步展",
+                      "fill": "#777777",
+                      "content": "回答以流式方式逐步展示；每句结论后用 [n] 标注引用编号。",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "WxtqF",
+                  "name": "回答正文框",
+                  "layout": "vertical",
+                  "width": "fill_container",
+                  "gap": 8,
+                  "padding": [
+                    14,
+                    16
+                  ],
+                  "fill": "#FFFFFF",
+                  "cornerRadius": 4,
+                  "stroke": {
+                    "align": "inside",
+                    "thickness": 1,
+                    "fill": "#9A9A9A"
+                  },
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "RO2Id",
+                      "name": "txt-从浦东机场到外滩可乘",
+                      "fill": "#222222",
+                      "content": "从浦东机场到外滩可乘坐地铁 2 号线至南京东路站，步行约 10 分钟到达外滩 [1]。也可乘坐机场大巴前往市区，再换乘公共交通到达外滩 [2]。",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 14,
+                      "fontWeight": "normal",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "lineHeight": 1.6
+                    },
+                    {
+                      "type": "text",
+                      "id": "w3Y8G",
+                      "name": "txt-（流式输出占位：生成",
+                      "fill": "#999999",
+                      "content": "（流式输出占位：生成过程中逐字追加；完成后展示引用来源区）",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 12,
+                      "fontWeight": "normal",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "Kgy2S",
+              "name": "引用来源区（PRD 5.2.3）",
+              "layout": "vertical",
+              "width": "fill_container",
+              "gap": 10,
+              "padding": [
+                14,
+                16
+              ],
+              "fill": "#FFFFFF",
+              "cornerRadius": 4,
+              "stroke": {
+                "align": "inside",
+                "thickness": 1,
+                "fill": "#D9D9D9"
+              },
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "yzTNj",
+                  "name": "标题-引用来源",
+                  "gap": 10,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "yXEZx",
+                      "name": "txt-引用来源",
+                      "fill": "#222222",
+                      "content": "引用来源",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 15,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "wBpKv",
+                      "name": "txt-按 PRD 5.2.",
+                      "fill": "#777777",
+                      "content": "按 PRD 5.2.3：至少包含资料名称、知识单元标题、原文定位信息；点击 [查看原文] 打开原文查看弹层。",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "Ildzk",
+                  "name": "引用卡片[1]",
+                  "layout": "vertical",
+                  "width": "fill_container",
+                  "gap": 6,
+                  "padding": [
+                    12,
+                    14
+                  ],
+                  "fill": "#FAFAFA",
+                  "cornerRadius": 4,
+                  "stroke": {
+                    "align": "inside",
+                    "thickness": 1,
+                    "fill": "#BDBDBD"
+                  },
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "DEyjb",
+                      "name": "卡片标题行",
+                      "gap": 12,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "CvlM2",
+                          "name": "txt-[1]",
+                          "fill": "#222222",
+                          "content": "[1]",
+                          "fontFamily": "Microsoft YaHei",
+                          "fontSize": 15,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "text",
+                          "id": "I5QLm",
+                          "name": "txt-资料名称：上海交通指",
+                          "fill": "#333333",
+                          "content": "资料名称：上海交通指南",
+                          "fontFamily": "Microsoft YaHei",
+                          "fontSize": 13,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "boY1q",
+                          "name": "按钮-查看原文",
+                          "padding": [
+                            8,
+                            14
+                          ],
+                          "fill": "#FFFFFF",
+                          "cornerRadius": 4,
+                          "stroke": {
+                            "align": "inside",
+                            "thickness": 1,
+                            "fill": "#9A9A9A"
+                          },
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "d29QN",
+                              "name": "txt-查看原文",
+                              "fill": "#222222",
+                              "content": "查看原文",
+                              "fontFamily": "Microsoft YaHei",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "nzfyC",
+                      "name": "txt-知识单元标题：浦东机",
+                      "fill": "#333333",
+                      "content": "知识单元标题：浦东机场到市区交通",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 13,
+                      "fontWeight": "normal",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container"
+                    },
+                    {
+                      "type": "text",
+                      "id": "lZKfj",
+                      "name": "txt-原文定位信息：上海交",
+                      "fill": "#555555",
+                      "content": "原文定位信息：上海交通指南 › 机场交通 › 浦东机场 › 第 3 行",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 13,
+                      "fontWeight": "normal",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "KqzB5",
+                  "name": "引用卡片[2]",
+                  "layout": "vertical",
+                  "width": "fill_container",
+                  "gap": 6,
+                  "padding": [
+                    12,
+                    14
+                  ],
+                  "fill": "#FAFAFA",
+                  "cornerRadius": 4,
+                  "stroke": {
+                    "align": "inside",
+                    "thickness": 1,
+                    "fill": "#BDBDBD"
+                  },
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "F0b5C",
+                      "name": "卡片标题行",
+                      "gap": 12,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "jo0or",
+                          "name": "txt-[2]",
+                          "fill": "#222222",
+                          "content": "[2]",
+                          "fontFamily": "Microsoft YaHei",
+                          "fontSize": 15,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "text",
+                          "id": "WeMl5",
+                          "name": "txt-资料名称：上海交通指",
+                          "fill": "#333333",
+                          "content": "资料名称：上海交通指南",
+                          "fontFamily": "Microsoft YaHei",
+                          "fontSize": 13,
+                          "fontWeight": "600"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "WDUSi",
+                          "name": "按钮-查看原文",
+                          "padding": [
+                            8,
+                            14
+                          ],
+                          "fill": "#FFFFFF",
+                          "cornerRadius": 4,
+                          "stroke": {
+                            "align": "inside",
+                            "thickness": 1,
+                            "fill": "#9A9A9A"
+                          },
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "nbRNK",
+                              "name": "txt-查看原文",
+                              "fill": "#222222",
+                              "content": "查看原文",
+                              "fontFamily": "Microsoft YaHei",
+                              "fontSize": 13,
+                              "fontWeight": "normal"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "id": "W4jrr",
+                      "name": "txt-知识单元标题：机场大",
+                      "fill": "#333333",
+                      "content": "知识单元标题：机场大巴线路",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 13,
+                      "fontWeight": "normal",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container"
+                    },
+                    {
+                      "type": "text",
+                      "id": "oE2T5",
+                      "name": "txt-原文定位信息：上海交",
+                      "fill": "#555555",
+                      "content": "原文定位信息：上海交通指南 › 机场交通 › 机场大巴 › 第 12 行",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 13,
+                      "fontWeight": "normal",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "LMzzh",
+                  "name": "txt-引用来源必须与实际用",
+                  "fill": "#777777",
+                  "content": "引用来源必须与实际用于回答的知识单元一致，不得标注未使用的资料；引用编号 [1][2] 与回答正文标注一一对应。",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "pWgZK",
+              "name": "原文查看弹层（点击 [查看原文] 打开）",
+              "layout": "vertical",
+              "width": "fill_container",
+              "gap": 8,
+              "padding": [
+                14,
+                16
+              ],
+              "fill": "#F2F2F2",
+              "cornerRadius": 4,
+              "stroke": {
+                "align": "inside",
+                "thickness": 1,
+                "fill": "#888888"
+              },
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "eVDLO",
+                  "name": "弹层标题行",
+                  "width": "fill_container",
+                  "justifyContent": "space_between",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "FKYhl",
+                      "name": "txt-原文查看 · [1]",
+                      "fill": "#222222",
+                      "content": "原文查看 · [1] 浦东机场到市区交通",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 14,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "frame",
+                      "id": "nWtkY",
+                      "name": "按钮-关闭",
+                      "padding": [
+                        8,
+                        14
+                      ],
+                      "fill": "#FFFFFF",
+                      "cornerRadius": 4,
+                      "stroke": {
+                        "align": "inside",
+                        "thickness": 1,
+                        "fill": "#9A9A9A"
+                      },
+                      "justifyContent": "center",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "is9zR",
+                          "name": "txt-关闭",
+                          "fill": "#222222",
+                          "content": "关闭",
+                          "fontFamily": "Microsoft YaHei",
+                          "fontSize": 13,
+                          "fontWeight": "normal"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "pwvHy",
+                  "name": "txt-资料名称：上海交通指",
+                  "fill": "#777777",
+                  "content": "资料名称：上海交通指南　｜　知识单元标题：浦东机场到市区交通",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container"
+                },
+                {
+                  "type": "frame",
+                  "id": "UAdF3",
+                  "name": "原文片段框",
+                  "layout": "vertical",
+                  "width": "fill_container",
+                  "gap": 6,
+                  "padding": [
+                    12,
+                    14
+                  ],
+                  "fill": "#FFFFFF",
+                  "cornerRadius": 3,
+                  "stroke": {
+                    "align": "inside",
+                    "thickness": 1,
+                    "fill": "#9A9A9A"
+                  },
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "FvXcW",
+                      "name": "txt-从浦东机场前往市区，",
+                      "fill": "#333333",
+                      "content": "从浦东机场前往市区，可乘坐地铁 2 号线（浦东国际机场站 → 南京东路站，约 70 分钟）……",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 13,
+                      "fontWeight": "normal",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container"
+                    },
+                    {
+                      "type": "text",
+                      "id": "Ed352",
+                      "name": "txt-（此处展示引用来源对",
+                      "fill": "#999999",
+                      "content": "（此处展示引用来源对应的原文片段与定位信息；关闭弹层返回问答结果）",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 12,
+                      "fontWeight": "normal",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "KGFtM",
+              "name": "提示消息区（PRD 5.2.4）",
+              "layout": "vertical",
+              "width": "fill_container",
+              "gap": 10,
+              "padding": [
+                14,
+                16
+              ],
+              "fill": "#FFFFFF",
+              "cornerRadius": 4,
+              "stroke": {
+                "align": "inside",
+                "thickness": 1,
+                "fill": "#D9D9D9"
+              },
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "EeT2X",
+                  "name": "标题-提示消息（拒答 / 资料不足）",
+                  "gap": 10,
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "y3tTG",
+                      "name": "txt-提示消息（拒答 / ",
+                      "fill": "#222222",
+                      "content": "提示消息（拒答 / 资料不足）",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 15,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "JAiER",
+                      "name": "txt-按 PRD 5.2.",
+                      "fill": "#777777",
+                      "content": "按 PRD 5.2.4：说明缺少哪些信息或资料存在哪些不一致；不展示引用来源卡片。",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 12,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "Yy4r7",
+                  "name": "txt-说明：以下三种提示为",
+                  "fill": "#AA4444",
+                  "content": "说明：以下三种提示为互斥状态示例（同一时刻只会出现一种）；出现任一提示时属于拒答场景，页面不展示上方引用来源区。",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container"
+                },
+                {
+                  "type": "frame",
+                  "id": "vUOvE",
+                  "name": "提示-资料不足",
+                  "layout": "vertical",
+                  "width": "fill_container",
+                  "gap": 6,
+                  "padding": [
+                    12,
+                    14
+                  ],
+                  "fill": "#FAFAFA",
+                  "cornerRadius": 4,
+                  "stroke": {
+                    "align": "inside",
+                    "thickness": 1,
+                    "fill": "#BDBDBD"
+                  },
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "PAUnf",
+                      "name": "txt-资料不足提示",
+                      "fill": "#333333",
+                      "content": "资料不足提示",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 13,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "RNRFi",
+                      "name": "txt-未在知识库中找到相关",
+                      "fill": "#555555",
+                      "content": "未在知识库中找到相关资料。缺少信息：（占位）请补充具体信息或换个问法。",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 13,
+                      "fontWeight": "normal",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container"
+                    },
+                    {
+                      "type": "text",
+                      "id": "x7jg4",
+                      "name": "txt-（文案遵循 PRD ",
+                      "fill": "#888888",
+                      "content": "（文案遵循 PRD 5.2.4：明确说明缺少哪些信息，可给出下一步补充方向）",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 12,
+                      "fontWeight": "normal",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "td0xr",
+                  "name": "提示-超出范围",
+                  "layout": "vertical",
+                  "width": "fill_container",
+                  "gap": 6,
+                  "padding": [
+                    12,
+                    14
+                  ],
+                  "fill": "#FAFAFA",
+                  "cornerRadius": 4,
+                  "stroke": {
+                    "align": "inside",
+                    "thickness": 1,
+                    "fill": "#BDBDBD"
+                  },
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "GGqnf",
+                      "name": "txt-超出知识库范围提示",
+                      "fill": "#333333",
+                      "content": "超出知识库范围提示",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 13,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "sYTd0",
+                      "name": "txt-知识库不包含实时票价",
+                      "fill": "#555555",
+                      "content": "知识库不包含实时票价、实时余票、预订下单、地图导航等信息。",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 13,
+                      "fontWeight": "normal",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "jqxje",
+                  "name": "提示-资料冲突",
+                  "layout": "vertical",
+                  "width": "fill_container",
+                  "gap": 6,
+                  "padding": [
+                    12,
+                    14
+                  ],
+                  "fill": "#FAFAFA",
+                  "cornerRadius": 4,
+                  "stroke": {
+                    "align": "inside",
+                    "thickness": 1,
+                    "fill": "#BDBDBD"
+                  },
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "OYV86",
+                      "name": "txt-资料冲突提示",
+                      "fill": "#333333",
+                      "content": "资料冲突提示",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 13,
+                      "fontWeight": "600"
+                    },
+                    {
+                      "type": "text",
+                      "id": "JuEDf",
+                      "name": "txt-找到的资料存在不一致",
+                      "fill": "#555555",
+                      "content": "找到的资料存在不一致：（占位）不同说法 / 无法确定，系统不自行编造结论。",
+                      "fontFamily": "Microsoft YaHei",
+                      "fontSize": 13,
+                      "fontWeight": "normal",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "id": "Emjm7",
+                  "name": "txt-（拒答时写入 Mis",
+                  "fill": "#888888",
+                  "content": "（拒答时写入 MissedQuestion，后台无管理页面）",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "DluVa",
+              "name": "页面标注（评审说明，非界面元素）",
+              "layout": "vertical",
+              "width": "fill_container",
+              "gap": 6,
+              "padding": [
+                14,
+                16
+              ],
+              "fill": "#FAFAFA",
+              "cornerRadius": 4,
+              "stroke": {
+                "align": "inside",
+                "thickness": 1,
+                "fill": "#BBBBBB"
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "id": "wPfNR",
+                  "name": "txt-页面标注（评审说明，",
+                  "fill": "#333333",
+                  "content": "页面标注（评审说明，非界面元素）",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 13,
+                  "fontWeight": "600"
+                },
+                {
+                  "type": "text",
+                  "id": "qq41f",
+                  "name": "txt-· 页面名称：智能问",
+                  "fill": "#555555",
+                  "content": "· 页面名称：智能问答页（结果页）；用户端页面；引用来源区与提示消息区均为本页区块，不单独成页。",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container"
+                },
+                {
+                  "type": "text",
+                  "id": "eLS59",
+                  "name": "txt-· 区块：用户问题气",
+                  "fill": "#555555",
+                  "content": "· 区块：用户问题气泡、答案区（流式展示，正文带 [n] 引用编号）、引用来源区（资料名称、知识单元标题、原文定位信息、[查看原文] 弹层）、提示消息区（按 PRD 5.2.4）、重新提问入口。",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container"
+                },
+                {
+                  "type": "text",
+                  "id": "p9bXE",
+                  "name": "txt-· 引用来源区按 P",
+                  "fill": "#555555",
+                  "content": "· 引用来源区按 PRD 5.2.3 画；引用展示细节（如行内/卡片/弹层形式）PRD 9.2 第 14 条待确认，当前按“行内编号 + 引用卡片 + 原文弹层”占位。",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container"
+                },
+                {
+                  "type": "text",
+                  "id": "DspG3",
+                  "name": "txt-· 提示消息按 PR",
+                  "fill": "#555555",
+                  "content": "· 提示消息按 PRD 5.2.4 画：资料不足提示说明缺少哪些信息，超出范围/资料冲突另有提示；三种提示为互斥状态示例，拒答时不展示引用来源卡片。",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container"
+                },
+                {
+                  "type": "text",
+                  "id": "SPy4Q",
+                  "name": "txt-· 按钮：[查看原文",
+                  "fill": "#555555",
+                  "content": "· 按钮：[查看原文] 打开原文查看弹层；[关闭] 关闭弹层；[重新提问]（顶部输入行，唯一一处）发起新的单轮问题。",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container"
+                },
+                {
+                  "type": "text",
+                  "id": "eZCOL",
+                  "name": "txt-· PRD 5.2.",
+                  "fill": "#555555",
+                  "content": "· PRD 5.2.2“停止/重新生成入口（是否需要待确认）”未画，待确认后再补。",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container"
+                },
+                {
+                  "type": "text",
+                  "id": "yKG82",
+                  "name": "txt-· 每次提问独立处理",
+                  "fill": "#555555",
+                  "content": "· 每次提问独立处理，不读取上一轮上下文；问答记录后台自动落库（管理端无问答记录页）。",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container"
+                },
+                {
+                  "type": "text",
+                  "id": "RsrRw",
+                  "name": "txt-· 不提供登录、历史",
+                  "fill": "#555555",
+                  "content": "· 不提供登录、历史会话、点赞/点踩、复制引用等范围外按钮。",
+                  "fontFamily": "Microsoft YaHei",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "textGrowth": "fixed-width",
+                  "width": "fill_container"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
