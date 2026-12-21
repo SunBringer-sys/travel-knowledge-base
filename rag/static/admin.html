@@ -669,8 +669,9 @@
 
   /** POST 请求（JSON 体或 FormData；无体时发送空对象）。 */
   function apiPost(url, body) {
-    var opts = { method: "POST" };
+    var opts = { method: "POST", headers: {} };
     if (body instanceof FormData) {
+      // FormData 分支：不手动设 Content-Type（由浏览器自动带 boundary）
       opts.body = body;
     } else {
       opts.headers["Content-Type"] = "application/json";
