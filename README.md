@@ -138,6 +138,32 @@ python -m rag.main worker    # 导入 Worker 进程：另开终端启动
 python -m pytest tests -q
 ```
 
+### 评测（模块 9 · 评测与回归）
+评测脚本独立运行（不走 `rag.main` 角色），复用配置与模块 7 查询链；评测集版本化只增不改（`eval/dataset/travel_eval_v1.jsonl` 为占位样例，`travel_eval_v2.jsonl` 为基于真实已发布知识单元标注的 50 题评测集）。
+
+```bash
+# 1) 真实评测（默认 --persist=false：内存捕获器收集 Trace/QaRecord/MissedQuestion，不写库）
+python eval/run_eval.py --dataset eval/dataset/travel_eval_v2.jsonl
+
+# 2) 与基线对比（输出逐指标 Δ；配置快照差异 >1 项会提示“非单变量对比”）
+python eval/run_eval.py --dataset eval/dataset/travel_eval_v2.jsonl --baseline eval/reports/eval_20261222_165544.json
+
+# 3) 冒烟（假 ask/假判分，不连 Milvus/MongoDB/LLM/网络；输出到临时目录，勿提交）
+python eval/run_eval.py --mock --limit 5 --out /tmp/eval_smoke.md
+
+# 4) RAGAS 指标适配（需已安装 ragas；输出 eval/reports/ragas_YYYYMMDD.md；支持断点续跑）
+python eval/run_ragas.py --dataset eval/dataset/travel_eval_v2.jsonl
+#   已跑过查询链的题不重跑、已得分指标不重判，只补跑缺失指标的题（状态在系统临时目录）
+#   仅按状态文件离线重写报告：python eval/run_ragas.py --report-only --out eval/reports/ragas_20261222.md
+```
+
+- **RAGAS 报告**：`eval/reports/ragas_20261222.md`（裁判模型 `deepseek-v4.1-flash-1214`，与基线报告配置一致）。40 道应答题查询链结果已采集；判分因裁判模型配额不足（403 Insufficient user quota）部分完成（3/40 题五项齐全），额度恢复后重跑同命令自动续跑剩余题。
+
+- **当前基线报告**：`eval/reports/eval_20261222_165544.md` / `.json`（2026-12-22 真实全量 50 题，失败 0 题），指标汇总页 `eval/reports/eval_report_20261222.html`，评测结果截图 `测试截图/10_评测结果.png`。
+- **基线关键指标**：Recall@5 0.9333、Recall@20 0.9917、Precision@5 0.2350、MRR 0.8946、Hit@5 0.9750；faithfulness 0.9913、answer_correctness 0.9532、answer_completeness 0.9350、citation_accuracy 1.0000；abstain_accuracy 0.8000（应拒答 10 题、实际拒答 0 题、该拒未拒 10 题 → 说明默认阈值 0.25 偏松，需人工据报告校准 `abstain.threshold` / `abstain.score_source`，脚本不自动改配置）。
+- **口径**：检索层指标用金标准块 `gold_chunk_ids` 规则计算（不用答案倒推，空 gold 不计入分母）；生成层指标由 LLM-as-judge（`eval/prompts/judge.md`）打分；拒答正确率单独统计，不混入答案正确率；坏例按 `retrieval` / `rerank` / `generation` / `abstain` 归因。与课件 RAGAS 指标的对应关系见评测报告“与课件 RAGAS 指标口径对应”一节。
+- 详见 `eval/README.md`。
+
 ## 当前进度
 | 阶段 | 状态 |
 | --- | --- |

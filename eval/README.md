@@ -8,16 +8,34 @@
 eval/
   README.md                  # 本说明
   run_eval.py                # 评测脚本（命令行）
+  run_ragas.py               # RAGAS 指标适配脚本（需已安装 ragas；课件第 6 章结构适配）
   dataset/
-    travel_eval_v1.jsonl     # 评测集（JSONL，版本化；当前为占位样例 + 字段模板）
+    travel_eval_v1.jsonl     # 评测集 v1（占位样例 + 字段模板，保留）
+    travel_eval_v2.jsonl     # 评测集 v2（50 题，基于 data/app.db 真实已发布知识单元标注）
   prompts/
     judge.md                 # 评测专用 LLM-as-judge 判分提示词与评分量表（不改 resources/prompts/*）
   reports/
+    README.md                # 报告命名与格式说明
     eval_YYYYMMDD_HHMMSS.md  # 回归报告（Markdown）
     eval_YYYYMMDD_HHMMSS.json# 同名结构化报告（供 --baseline 读取）
+    eval_report_YYYYMMDD.html# 评测结果汇总页（基于真实报告生成，供截图/阅读）
+    ragas_YYYYMMDD_HHMMSS.md # RAGAS 指标报告（由 run_ragas.py 生成）
 ```
 
-## 评测集字段（`eval/dataset/travel_eval_v1.jsonl`，每行一条 JSON）
+## 当前数据集（v2，真实评测集）
+
+`eval/dataset/travel_eval_v2.jsonl` 共 **50 题**，`gold_chunk_ids` 均取自 `data/app.db` 已发布 `KnowledgeUnit.chunk_id`（只读查询核实，无占位值）：
+
+| 维度 | 分布 |
+| --- | --- |
+| category | transport 8、attraction 8、route 8、food 8、hotel 8、no_answer 5、out_of_scope 5 |
+| question_type | simple 19、complex 13、multi_hop 8、no_answer 5、out_of_scope 5 |
+| expected_abstain | true 10（no_answer 5 + out_of_scope 5，`gold_chunk_ids=[]`） |
+
+- 来源：演示资料 5 份（上海交通出行指南、杭州西湖景点游玩指南、成都三日游线路推荐、成都特色美食推荐、杭州西湖周边住宿区域指南），每题 `notes` 写明出处资料、已发布单元数与人工核对说明。
+- v1（13 条占位样例）保留，只增不改；v2 为当前回归基线使用的版本。
+
+## 评测集字段（JSONL 每行一条 JSON）
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
@@ -38,25 +56,45 @@ eval/
 ## 运行命令
 
 ```bash
-# 1) 冒烟（不连真实 Milvus/MongoDB/LLM/网络，不读 .env 密钥；输出到临时目录，勿提交到仓库）
-E:/my_envs/py311/python.exe eval/run_eval.py --mock --out C:/tmp/eval_mock/eval_smoke.md
+# 1) 真实评测 v2（默认 --persist=false：内存捕获器收集 Trace/QaRecord/MissedQuestion，不写库）
+E:/my_envs/py311/python.exe eval/run_eval.py --dataset eval/dataset/travel_eval_v2.jsonl
 
-# 2) 正常评测（默认 --persist=false：用内存捕获器收集 Trace/QaRecord/MissedQuestion，不写库）
-E:/my_envs/py311/python.exe eval/run_eval.py --dataset eval/dataset/travel_eval_v1.jsonl --limit 20
+# 2) 与基线对比（读上一份 .json；配置快照差异 >1 项会提示“非单变量对比”）
+E:/my_envs/py311/python.exe eval/run_eval.py --dataset eval/dataset/travel_eval_v2.jsonl \
+  --baseline eval/reports/eval_20261222_165544.json
 
-# 3) 与基线对比（读上一份 .json；配置快照差异 >1 项会提示“非单变量对比”）
-E:/my_envs/py311/python.exe eval/run_eval.py --baseline eval/reports/eval_20261221_150000.json
+# 3) 冒烟（不连真实 Milvus/MongoDB/LLM/网络，不读 .env 密钥；输出到临时目录，勿提交到仓库）
+E:/my_envs/py311/python.exe eval/run_eval.py --mock --limit 5 --out C:/tmp/eval_mock/eval_smoke.md
 
-# 4) 落库留档（--persist=true：使用真实 doc_store/biz_repo，同时收集并输出报告）
-E:/my_envs/py311/python.exe eval/run_eval.py --persist
+# 4) 调试只跑前 N 题
+E:/my_envs/py311/python.exe eval/run_eval.py --dataset eval/dataset/travel_eval_v2.jsonl --limit 20
 
-# 5) 指定配置 / 并发（并发默认 eval.concurrency=1，标待确认）
-E:/my_envs/py311/python.exe eval/run_eval.py --config config/config.yaml --concurrency 2
+# 5) 落库留档（--persist=true：使用真实 doc_store/biz_repo，同时收集并输出报告）
+E:/my_envs/py311/python.exe eval/run_eval.py --dataset eval/dataset/travel_eval_v2.jsonl --persist
+
+# 6) RAGAS 指标适配（环境已安装 ragas 0.4.4；输出 eval/reports/ragas_YYYYMMDD_HHMMSS.md）
+E:/my_envs/py311/python.exe eval/run_ragas.py --dataset eval/dataset/travel_eval_v2.jsonl
 ```
 
 参数：`--dataset`（默认 `eval/dataset/travel_eval_v1.jsonl`）、`--limit`、`--out`（默认 `eval/reports/eval_YYYYMMDD_HHMMSS.md`，同目录同名 `.json`）、`--baseline`、`--persist`（默认 `false`）、`--config`、`--mock`（默认 `false`）、`--concurrency`（默认 `eval.concurrency=1`）。
 
 退出码：运行完成 0（含部分题 `failed`，不中断全量）；评测集校验失败/配置加载失败/基线与报告写入失败等脚本级错误非 0。
+
+## 当前基线报告与评测结果截图
+
+- 基线：`eval/reports/eval_20261222_165544.md` / `.json`（2026-12-22 16:55 真实全量 v2，共 50 题，已评测 50，失败 0；`--persist=false`、`--mock=false`）。
+- 汇总页：`eval/reports/eval_report_20261222.html`（基于基线真实报告生成）。
+- 截图：`测试截图/10_评测结果.png`（无头 Edge 渲染汇总页，真实数据）。
+
+基线关键指标（默认配置 `abstain.threshold=0.25`、`abstain.score_source=dense_max`、`rewrite.enabled=false`、`rerank.enabled=false`）：
+
+| 层 | 指标 | 数值 |
+| --- | --- | --- |
+| 检索 | Recall@5 / Recall@20 / Precision@5 / MRR / Hit@5 | 0.9333 / 0.9917 / 0.2350 / 0.8946 / 0.9750 |
+| 生成 | faithfulness / answer_correctness / answer_completeness / citation_accuracy | 0.9913 / 0.9532 / 0.9350 / 1.0000 |
+| 拒答 | abstain_accuracy（应拒答 10、实际拒答 0、该拒未拒 10、不该拒却拒 0、漏拒率 1.0） | 0.8000 |
+
+坏例 12 条：abstain/threshold 10（10 道应拒答题均未拒答 → 阈值偏松，需人工校准 `abstain.threshold` / `abstain.score_source`）、generation 1（v2r07 答案正确率 0.40）、rerank 1（v2a04 金标准块排名第 18 未进 top 5）。报告中的坏例归因层展示为 `retrieval` / `rerank` / `generation` / `abstain`（内部 `threshold` 映射为 `abstain`）。
 
 ## 指标口径（SPEC §5.1）
 
@@ -110,3 +148,23 @@ E:/my_envs/py311/python.exe eval/run_eval.py --config config/config.yaml --concu
 ```bash
 E:/my_envs/py311/python.exe -m pytest tests/test_evaluator.py -q
 ```
+
+## 与课件 RAGAS 指标口径对应
+
+| 课件 RAGAS 指标 | 本项目指标 | 说明 |
+| --- | --- | --- |
+| Faithfulness | faithfulness | 同一含义；本项目 LLM-as-judge（`eval/prompts/judge.md` 评分量表） |
+| Answer Relevancy / Answer Correctness | answer_correctness | 与 `reference_answer` 比对关键结论；额外保留 answer_completeness |
+| Context Precision | Precision@5 | 前 5 上下文命中金标准块比例（规则计算，用 `gold_chunk_ids`） |
+| Context Recall | Recall@5 / Recall@20 | 金标准块被召回比例（context 前 5 / fuse 或 rerank 前 20） |
+| （无） | MRR / Hit@5 | 额外输出排序指标 |
+| （无） | citation_accuracy | 规则校验正文 `[n]` 与 ContextBlock/citations 一致性、越界、未使用引用 |
+| （无） | abstain_accuracy | **单独统计**拒答正确率（不混入答案正确率），对应阈值设置环节 |
+
+## RAGAS 适配脚本（`eval/run_ragas.py`，可选）
+
+- 环境已安装 `ragas 0.4.4`（`ragas`/`langchain_openai`/`datasets` 均可用）；课件第 6 章的 `ragas.evaluate` 主程序结构已按本项目 `query_pipeline.ask` 适配：读 `travel_eval_v2.jsonl`，仅对应答题运行 RAGAS（应拒答题跳过并在报告说明），LLM 复用本项目 `llm.*` 配置（裁判模型 `deepseek-v4.1-flash-1214`，与基线报告 `eval_20261222_165544` 配置一致）、Embedding 用本地 BGE-M3 dense 向量。
+- 断点续跑：`--state`（默认系统临时目录 `travel_kb_ragas_state.json`，不提交仓库）记录每题查询链输出与已得分指标；再次运行时已跑过查询链的题不重跑、已得分指标不重判，只补跑缺失（None）的题；`--fresh` 忽略状态全部重跑；`--report-only` 不调用模型，仅按状态文件离线重写报告。
+- 稳定性选项：`--batch-size`（默认 2）、`--max-workers`（默认 2）、`--timeout`（默认 120s）；本地 BGE-M3 嵌入调用加线程锁串行执行（避免并发 encode 触发进程崩溃）。
+- 运行：`E:/my_envs/py311/python.exe eval/run_ragas.py --dataset eval/dataset/travel_eval_v2.jsonl` → 输出 `eval/reports/ragas_YYYYMMDD.md`（裁判模型与配置、指标均值与判分覆盖度、逐题明细、缺失指标题、跳过题）。
+- **当前状态**：`eval/reports/ragas_20261222.md`。40 道应答题的查询链 answer/contexts 已全部采集并保存在续跑状态中；判分阶段因裁判模型配额不足（`403 Insufficient user quota`，剩余额度 ¥-0.001186）中断，目前仅完成 3/40 题五项指标齐全（v2t01~v2t03）+ 1 题部分（v2t04 faithfulness）。已得分（仅供参考，非全量）：faithfulness 0.9549、answer_relevancy 0.9850、context_precision 1.0000、context_recall 1.0000、answer_correctness 0.8235。**待额度恢复后执行同一条运行命令即可续跑剩余 37 题**（不会重跑已完成题），完成后重算全量均值。
