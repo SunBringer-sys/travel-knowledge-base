@@ -581,6 +581,20 @@ def render_markdown(report: dict) -> str:
         lines.append("| %s | %s |" % (key, _fmt(report["config_snapshot"][key])))
 
     lines.append("")
+    lines.append("## 与课件 RAGAS 指标口径对应")
+    lines.append("| 课件 RAGAS 指标 | 本项目指标 | 对应/差异说明 |")
+    lines.append("| --------------- | ---------- | ------------- |")
+    lines.append("| Faithfulness（忠实度） | faithfulness | 同一含义：答案陈述能否被上下文证据支撑；本项目由 LLM-as-judge（eval/prompts/judge.md 评分量表）打分（0~1），课件 RAGAS 为 LLM 拆句 NLI 判定 |")
+    lines.append("| Answer Relevancy / Answer Correctness | answer_correctness | 本项目与 reference_answer 比对关键结论是否一致（LLM-as-judge）；课件 RAGAS 的 Answer Relevancy 只看与问题相关性、Answer Correctness 与参考答案对齐（embedding+LLM）；本项目额外保留 answer_completeness 衡量要点与适用条件完整度 |")
+    lines.append("| Context Precision | Precision@5 | 前 5 个上下文中金标准块占比（用 gold_chunk_ids 规则计算）；课件 RAGAS 由 LLM 判断上下文对参考答案的有用性并折合排序；本项目对 5 个已发布金标准块可精确判定 |")
+    lines.append("| Context Recall | Recall@5 / Recall@20 | 金标准块被召回（context 前 5 / fuse（或 rerank）前 20）的比例（规则计算，空 gold 不计入分母）；课件 RAGAS 由 LLM 判断上下文是否覆盖 ground_truth 关键点 |")
+    lines.append("| （无对应） | MRR / Hit@5 | 本项目额外输出排序指标（最先命中金标准块排名倒数 / 至少命中一个金标准块） |")
+    lines.append("| （无对应） | citation_accuracy | 本项目额外用规则校验正文 [n] 与 ContextBlock/citations 一致性、越界、未使用引用 |")
+    lines.append("| （无对应） | abstain_accuracy（含 should_abstain_total / actually_abstained / false_reject / missed_reject 等） | 本项目按硬规矩单独统计拒答正确率（不混入答案正确率），对应阈值设置环节；课件 RAGAS 无该指标 |")
+    lines.append("")
+    lines.append("> 说明：本项目检索层指标用人工核对的金标准块（gold_chunk_ids）规则计算，不用答案倒推；生成层指标由 LLM-as-judge（eval/prompts/judge.md）打分，可注入假判分器单测。")
+
+    lines.append("")
     lines.append("## 三层指标")
     lines.append("### 检索层（用金标准块评估，k=5/20）")
     lines.append("| 指标 | 本次 | 基线 | Δ |")
@@ -647,12 +661,18 @@ def render_markdown(report: dict) -> str:
     if not bad_cases:
         lines.append("（无）")
     else:
+        # 展示层 layer 映射：内部 threshold → 报告展示 abstain（只影响报告展示文案，不改内部枚举）
+        layer_label = {"threshold": "abstain"}
         lines.append("| 题号 | 问题 | 归因层 | 具体原因 |")
         lines.append("| ---- | ---- | ------ | -------- |")
-        for case in bad_cases:
+        for case in bad_cases[:10]:
+            layer = str(case.get("layer") or "")
             lines.append("| %s | %s | %s | %s |" % (
                 str(case.get("id") or ""), str(case.get("question") or "").replace("|", "\\|"),
-                str(case.get("layer") or ""), str(case.get("reason") or "").replace("|", "\\|")))
+                layer_label.get(layer, layer), str(case.get("reason") or "").replace("|", "\\|")))
+        if len(bad_cases) > 10:
+            lines.append("")
+            lines.append("（共 %d 条坏例，上表仅列前 10 条；完整清单见同名 .json 的 metrics.bad_cases）" % len(bad_cases))
 
     lines.append("")
     lines.append("## 结论与下一步")

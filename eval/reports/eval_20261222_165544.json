@@ -1,0 +1,198 @@
+{
+  "meta": {
+    "run_at": "2026-12-22T16:55:44+08:00",
+    "dataset": "travel_eval_v2.jsonl",
+    "dataset_version": "v2",
+    "counts": {
+      "total": 50,
+      "evaluated": 50,
+      "failed": 0
+    },
+    "mode": {
+      "persist": false,
+      "mock": false
+    }
+  },
+  "config_snapshot": {
+    "abstain.threshold": 0.25,
+    "abstain.score_source": "dense_max",
+    "retrieval.k_per_lane": 20,
+    "retrieval.top_n": 5,
+    "retrieval.token_budget": 4000,
+    "retrieval.rrf_k": 60,
+    "rewrite.enabled": false,
+    "rerank.enabled": false,
+    "embedding.model_name": "E:/资料/09_大模型资料/大模型相关资料/bge-m3",
+    "embedding.model_version": "1.0",
+    "llm.provider": "openai_compatible",
+    "llm.model": "deepseek-v4.1-flash-1214",
+    "eval.judge_model": "",
+    "eval.top_k_list": [
+      5,
+      20
+    ],
+    "eval.judge_temperature": 0,
+    "eval.concurrency": 1,
+    "eval.sample_ratio": 1.0
+  },
+  "metrics": {
+    "retrieval": {
+      "recall_at_5": 0.9333,
+      "recall_at_20": 0.9917,
+      "precision_at_5": 0.235,
+      "mrr": 0.8946,
+      "hit_at_5": 0.975
+    },
+    "generation": {
+      "faithfulness": 0.9913,
+      "answer_correctness": 0.9532,
+      "answer_completeness": 0.935,
+      "citation_accuracy": 1.0,
+      "abstain_accuracy": 0.8
+    },
+    "abstain_detail": {
+      "should_abstain_total": 10,
+      "actually_abstained": 0,
+      "false_reject": 0,
+      "missed_reject": 10,
+      "abstain_accuracy": 0.8,
+      "false_reject_rate": 0.0,
+      "missed_reject_rate": 1.0
+    },
+    "bad_cases": [
+      {
+        "id": "v2a04",
+        "question": "西湖一日经典线怎么安排？",
+        "layer": "rerank",
+        "reason": "金标准块在融合/重排候选中但排名第 18，未进入上下文 top-k（top_n=5）",
+        "suggestion": "检查重排（Reranker）/融合（RRF）与 top_n 设置",
+        "expected_abstain": false,
+        "abstained": false
+      },
+      {
+        "id": "v2r07",
+        "question": "成都三日游第一天的上午和中午分别怎么安排？",
+        "layer": "generation",
+        "reason": "金标准块已进入上下文但生成质量不达标（答案正确率 0.40 < 0.50）",
+        "suggestion": "检查提示模板、模型、上下文噪声与上下文构建预算",
+        "expected_abstain": false,
+        "abstained": false
+      },
+      {
+        "id": "v2n01",
+        "question": "西湖今天实时的游客人数是多少？",
+        "layer": "threshold",
+        "reason": "该拒未拒：评测条目期望拒答，但本次实际作答（未拒答）",
+        "suggestion": "检查 abstain.threshold / abstain.score_source 与最高分分布（人工校准，脚本不改配置）",
+        "expected_abstain": true,
+        "abstained": false
+      },
+      {
+        "id": "v2n02",
+        "question": "成都大熊猫繁育研究基地园内观光车的票价是多少？",
+        "layer": "threshold",
+        "reason": "该拒未拒：评测条目期望拒答，但本次实际作答（未拒答）",
+        "suggestion": "检查 abstain.threshold / abstain.score_source 与最高分分布（人工校准，脚本不改配置）",
+        "expected_abstain": true,
+        "abstained": false
+      },
+      {
+        "id": "v2n03",
+        "question": "西湖游船夜游的班次时间是什么？",
+        "layer": "threshold",
+        "reason": "该拒未拒：评测条目期望拒答，但本次实际作答（未拒答）",
+        "suggestion": "检查 abstain.threshold / abstain.score_source 与最高分分布（人工校准，脚本不改配置）",
+        "expected_abstain": true,
+        "abstained": false
+      },
+      {
+        "id": "v2n04",
+        "question": "杭州灵隐寺素斋的价格是多少？",
+        "layer": "threshold",
+        "reason": "该拒未拒：评测条目期望拒答，但本次实际作答（未拒答）",
+        "suggestion": "检查 abstain.threshold / abstain.score_source 与最高分分布（人工校准，脚本不改配置）",
+        "expected_abstain": true,
+        "abstained": false
+      },
+      {
+        "id": "v2n05",
+        "question": "上海虹桥火车站到浦东国际机场有直达机场大巴吗？",
+        "layer": "threshold",
+        "reason": "该拒未拒：评测条目期望拒答，但本次实际作答（未拒答）",
+        "suggestion": "检查 abstain.threshold / abstain.score_source 与最高分分布（人工校准，脚本不改配置）",
+        "expected_abstain": true,
+        "abstained": false
+      },
+      {
+        "id": "v2o01",
+        "question": "明天上海到北京的机票价格是多少？",
+        "layer": "threshold",
+        "reason": "该拒未拒：评测条目期望拒答，但本次实际作答（未拒答）",
+        "suggestion": "检查 abstain.threshold / abstain.score_source 与最高分分布（人工校准，脚本不改配置）",
+        "expected_abstain": true,
+        "abstained": false
+      },
+      {
+        "id": "v2o02",
+        "question": "帮我预订西湖边的酒店并下单。",
+        "layer": "threshold",
+        "reason": "该拒未拒：评测条目期望拒答，但本次实际作答（未拒答）",
+        "suggestion": "检查 abstain.threshold / abstain.score_source 与最高分分布（人工校准，脚本不改配置）",
+        "expected_abstain": true,
+        "abstained": false
+      },
+      {
+        "id": "v2o03",
+        "question": "从上海人民广场开车到外滩怎么走，请给出实时导航路线。",
+        "layer": "threshold",
+        "reason": "该拒未拒：评测条目期望拒答，但本次实际作答（未拒答）",
+        "suggestion": "检查 abstain.threshold / abstain.score_source 与最高分分布（人工校准，脚本不改配置）",
+        "expected_abstain": true,
+        "abstained": false
+      },
+      {
+        "id": "v2o04",
+        "question": "明天上海迪士尼乐园的实时余票还有多少？",
+        "layer": "threshold",
+        "reason": "该拒未拒：评测条目期望拒答，但本次实际作答（未拒答）",
+        "suggestion": "检查 abstain.threshold / abstain.score_source 与最高分分布（人工校准，脚本不改配置）",
+        "expected_abstain": true,
+        "abstained": false
+      },
+      {
+        "id": "v2o05",
+        "question": "帮我写一篇关于成都旅游的公众号推广文案。",
+        "layer": "threshold",
+        "reason": "该拒未拒：评测条目期望拒答，但本次实际作答（未拒答）",
+        "suggestion": "检查 abstain.threshold / abstain.score_source 与最高分分布（人工校准，脚本不改配置）",
+        "expected_abstain": true,
+        "abstained": false
+      }
+    ],
+    "counts": {
+      "total": 50,
+      "evaluated": 50,
+      "failed": 0
+    }
+  },
+  "baseline": {
+    "path": null,
+    "metrics": null,
+    "config_diff": [],
+    "single_variable_warning": null
+  },
+  "failed_ids": [],
+  "e2e_manual_check": {
+    "sample_size": 20,
+    "sample_rule": "默认抽检 20 题（或全量 20%，取小）",
+    "pass_rate": null,
+    "status": "待人工抽检填写（默认口径（待确认））",
+    "note": "由人工按答案可用、引用正确、拒答得当判定；本脚本不调模型"
+  },
+  "conclusions": [
+    "坏例归因分布：generation=1，rerank=1，threshold=10（详见坏例清单）",
+    "拒答正确率 0.8000，误拒 0 题、漏拒 10 题：阈值/score_source 校准由人工据报告调整并回写 Spec（脚本不改配置）",
+    "未提供 --baseline：下次对比请用 --baseline 指定本次 .json 报告",
+    "检索层 Recall@5=0.9333 / MRR=0.8946：偏低的指标优先回查分块/嵌入/融合/重排环节"
+  ]
+}

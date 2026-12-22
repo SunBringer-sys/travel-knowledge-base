@@ -392,3 +392,14 @@ class Evaluator:
 - [ ] T2 本期是否进入 P1 执行、T6 评测耗时/并发（C1/C2）、T7 评测是否落库：确认后回写执行范围与参数默认值。
 - [ ] T3 指标 k 口径、T4 判分模型与一致性抽检（C3）、T5 人工抽检样本量与通过标准、T8 报告命名与格式、T9 阈值校准流程：确认后回写本 Spec 与模块 5/7/8 Spec。
 - [ ] T10 `eval.*` 配置项在模块 8 配置表登记后回写模块 8 Spec。
+
+### 7.5 落地状态（2026-12-22 第 6 步实测，P1 已执行）
+
+- **评测集**：新增 `eval/dataset/travel_eval_v2.jsonl`（只增不改，保留 v1 占位样例）——50 题，`gold_chunk_ids` 均为 `data/app.db` 已发布 `KnowledgeUnit.chunk_id`（只读查询核实，无占位值）；五类各 8 题、no_answer 5 题、out_of_scope 5 题（应拒答 10 题）；simple 19 / complex 13 / multi_hop 8 / no_answer 5 / out_of_scope 5。
+- **评测脚本**：`eval/run_eval.py` 已按本 Spec 实现（`--dataset/--limit/--out/--baseline/--persist/--config/--mock/--concurrency`；`--persist=false` 默认经依赖注入内存捕获器收集，不写 MongoDB/SQLite）；新增 `eval/run_ragas.py`（ragas 0.4.4 可用时按课件第 6 章结构输出 RAGAS 指标报告 `eval/reports/ragas_*.md`）。
+- **基线报告**：`eval/reports/eval_20261222_165544.md` / `.json`（2026-12-22 真实全量 50 题，失败 0 题，`--persist=false`、`--mock=false`）；指标汇总页 `eval/reports/eval_report_20261222.html`；截图 `测试截图/10_评测结果.png`。
+- **基线指标**：Recall@5 0.9333、Recall@20 0.9917、Precision@5 0.2350、MRR 0.8946、Hit@5 0.9750；faithfulness 0.9913、answer_correctness 0.9532、answer_completeness 0.9350、citation_accuracy 1.0000；abstain_accuracy 0.8000（应拒答 10 题、实际拒答 0、该拒未拒 10、不该拒却拒 0、误拒率 0.0、漏拒率 1.0）。
+- **坏例归因**：12 条（abstain/threshold 10 条——10 道应拒答题均未拒答，说明默认 `abstain.threshold=0.25` / `abstain.score_source=dense_max` 偏松，需人工据报告校准并回写 Spec（T9 口径，脚本不改配置）；generation 1 条 v2r07 答案正确率 0.40；rerank 1 条 v2a04 金标准块排名第 18 未进 top 5）。报告展示层归因层为 `retrieval` / `rerank` / `generation` / `abstain`（内部 `threshold` 映射 `abstain`）。
+- **RAGAS 口径对应**：报告新增“与课件 RAGAS 指标口径对应”一节（Faithfulness→faithfulness、Answer Relevancy/Answer Correctness→answer_correctness、Context Precision→Precision@5、Context Recall→Recall@5/Recall@20，并说明差异）。
+- **阈值校准（T9）**：脚本未改任何配置；建议下一步据基线报告手工评估 `abstain.threshold` / `abstain.score_source`，并用 `--baseline eval/reports/eval_20261222_165544.json` 做单变量回归对比。
+- **RAGAS 状态（2026-12-22 续跑后）**：`eval/reports/ragas_20261222.md` 已生成——40 道应答题全部完成查询链 answer/contexts 采集并存于断点续跑状态文件（系统临时目录，不入库）；判分因裁判模型配额不足（`403 Insufficient user quota`，剩余额度 ¥-0.001186）中断，当前覆盖度 3/40 题五项齐全（v2t01~v2t03）+ 1 题部分（v2t04 faithfulness）；已得分均值（仅供参考，非全量）：faithfulness 0.9549、answer_relevancy 0.9850、context_precision 1.0000、context_recall 1.0000、answer_correctness 0.8235。脚本已支持 `--state` 断点续跑（不重跑已完成题，只补缺失指标）、`--report-only` 离线重写报告、分批 `evaluate` 与嵌入调用加锁（解决全量 40 题一次判分 exit 139 的崩溃）；额度恢复后重跑同命令续跑剩余 37 题。此前 `--limit 3/5/10/20` 均已验证可跑通（无 403）。

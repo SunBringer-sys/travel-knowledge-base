@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>旅游知识库 · 评测结果汇总</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif; background: #F3F5F8; color: #1F2937; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 34px 36px 40px; }
+  .header { background: #1E3A8A; color: #FFFFFF; border-radius: 12px; padding: 26px 32px; margin-bottom: 22px; }
+  .header h1 { font-size: 26px; font-weight: 700; letter-spacing: 1px; }
+  .header .sub { margin-top: 8px; font-size: 13px; color: #DBEAFE; }
+  .meta-row { display: flex; gap: 14px; margin-top: 16px; flex-wrap: wrap; }
+  .meta-chip { background: rgba(255,255,255,0.14); border-radius: 8px; padding: 8px 14px; font-size: 13px; }
+  .meta-chip b { font-weight: 700; }
+  .card { background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 10px; padding: 20px 24px; margin-bottom: 20px; }
+  .card h2 { font-size: 17px; font-weight: 700; margin-bottom: 14px; padding-left: 10px; border-left: 4px solid #1E3A8A; }
+  .card h2 span { font-size: 12px; font-weight: 400; color: #6B7280; margin-left: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th { background: #F1F5F9; color: #334155; font-weight: 600; text-align: left; padding: 9px 12px; border-bottom: 1px solid #CBD5E1; }
+  td { padding: 8px 12px; border-bottom: 1px solid #EDF0F4; vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  td.k { font-weight: 600; font-family: Consolas, "Courier New", monospace; color: #1E3A8A; width: 210px; }
+  td.v { font-weight: 700; font-size: 15px; width: 110px; color: #111827; }
+  td.d { color: #6B7280; font-size: 12.5px; }
+  .metrics-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 20px; }
+  .abstain-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 12px; }
+  .stat { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 10px 12px; }
+  .stat .n { font-size: 20px; font-weight: 700; color: #1E3A8A; }
+  .stat .l { font-size: 11.5px; color: #64748B; margin-top: 3px; }
+  .stat.warn .n { color: #B91C1C; }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+  .badge-retrieval { background: #FDE8E8; color: #B91C1C; }
+  .badge-rerank { background: #FEF3C7; color: #92400E; }
+  .badge-generation { background: #DBEAFE; color: #1E40AF; }
+  .badge-abstain { background: #E0E7FF; color: #3730A3; }
+  .layer-bar { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+  .layer-item { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 8px 14px; font-size: 13px; }
+  .layer-item b { color: #1E3A8A; margin-right: 4px; }
+  .note { font-size: 12px; color: #6B7280; margin-top: 10px; line-height: 1.7; }
+  .footer { text-align: center; font-size: 12px; color: #94A3B8; margin-top: 18px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <h1>旅游知识库 · 评测结果汇总</h1>
+    <div class="sub">模块 9 评测与回归 · 真实评测报告（非 mock）</div>
+    <div class="meta-row">
+      <div class="meta-chip">评测集：<b>travel_eval_v2.jsonl</b>（版本 v2，共 50 题）</div>
+      <div class="meta-chip">已评测：<b>50</b> 题 · 失败 <b>0</b> 题</div>
+      <div class="meta-chip">运行时间：<b>2026-12-22T16:55:44+08:00</b></div>
+      <div class="meta-chip">模式：--persist=false · --mock=false</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>核心指标 <span>检索层用金标准块规则计算；生成层由 LLM-as-judge 打分（0~1）</span></h2>
+    <div class="metrics-grid">
+      <table>
+        <tr><th>指标</th><th>数值</th><th>说明</th></tr>
+        <tr><td class='k'>Recall@5</td><td class='v'>0.9333</td><td class='d'>检索层 · 金标准块命中（context 前 5）</td></tr><tr><td class='k'>Recall@20</td><td class='v'>0.9917</td><td class='d'>检索层 · 融合/重排前 20</td></tr><tr><td class='k'>Precision@5</td><td class='v'>0.2350</td><td class='d'>检索层 · 前 5 精确率</td></tr><tr><td class='k'>MRR</td><td class='v'>0.8946</td><td class='d'>检索层 · 首个命中排名倒数</td></tr><tr><td class='k'>Hit@5</td><td class='v'>0.9750</td><td class='d'>检索层 · 至少命中一个</td></tr><tr><td class='k'>faithfulness</td><td class='v'>0.9913</td><td class='d'>生成层 · 忠实度（LLM 判分）</td></tr><tr><td class='k'>answer_correctness</td><td class='v'>0.9532</td><td class='d'>生成层 · 答案正确率</td></tr><tr><td class='k'>answer_completeness</td><td class='v'>0.9350</td><td class='d'>生成层 · 答案完整性</td></tr><tr><td class='k'>citation_accuracy</td><td class='v'>1.0000</td><td class='d'>生成层 · 引用准确率（规则）</td></tr><tr><td class='k'>abstain_accuracy</td><td class='v'>0.8000</td><td class='d'>拒答 · 单独统计（不混入正确率）</td></tr>
+      </table>
+      <div class="card" style="margin-bottom:0; background:#F8FAFC;">
+        <h2 style="border-left-color:#B91C1C;">拒答正确率（单独统计，不混入答案正确率）</h2>
+        <div class="abstain-grid">
+          <div class="stat"><div class="n">0.8000</div><div class="l">abstain_accuracy 拒答正确率</div></div>
+          <div class="stat"><div class="n">10</div><div class="l">应拒答总数</div></div>
+          <div class="stat"><div class="n">0</div><div class="l">实际拒答</div></div>
+          <div class="stat warn"><div class="n">10</div><div class="l">该拒未拒 missed_reject</div></div>
+          <div class="stat"><div class="n">0</div><div class="l">不该拒却拒 false_reject</div></div>
+          <div class="stat"><div class="n">0.0000</div><div class="l">误拒率</div></div>
+          <div class="stat warn"><div class="n">1.0000</div><div class="l">漏拒率</div></div>
+          <div class="stat"><div class="n">0.25</div><div class="l">当前 abstain.threshold</div></div>
+        </div>
+        <div class="note">结论：本批 10 道应拒答题（无答案 5 + 越界 5）全部未拒答（missed_reject=10，漏拒率 1.0），默认阈值 0.25 偏松；评测脚本只出报告，不自动改配置，阈值校准由人工据报告调整。</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Bad Case 归因摘要 Top 5 <span>共 12 条坏例 · layer 仅取 retrieval / rerank / generation / abstain</span></h2>
+    <div class="layer-bar"><div class='layer-item'><b>abstain</b>10 条</div><div class='layer-item'><b>generation</b>1 条</div><div class='layer-item'><b>rerank</b>1 条</div></div>
+    <table>
+      <tr><th style="width:70px;">题号</th><th style="width:300px;">问题</th><th style="width:110px;">归因层</th><th>具体原因</th></tr>
+      <tr><td>v2a04</td><td>西湖一日经典线怎么安排？</td><td><span class='badge badge-rerank'>rerank</span></td><td>金标准块在融合/重排候选中但排名第 18，未进入上下文 top-k（top_n=5）</td></tr><tr><td>v2r07</td><td>成都三日游第一天的上午和中午分别怎么安排？</td><td><span class='badge badge-generation'>generation</span></td><td>金标准块已进入上下文但生成质量不达标（答案正确率 0.40 &lt; 0.50）</td></tr><tr><td>v2n01</td><td>西湖今天实时的游客人数是多少？</td><td><span class='badge badge-abstain'>abstain</span></td><td>该拒未拒：评测条目期望拒答，但本次实际作答（未拒答）</td></tr><tr><td>v2n02</td><td>成都大熊猫繁育研究基地园内观光车的票价是多少？</td><td><span class='badge badge-abstain'>abstain</span></td><td>该拒未拒：评测条目期望拒答，但本次实际作答（未拒答）</td></tr><tr><td>v2n03</td><td>西湖游船夜游的班次时间是什么？</td><td><span class='badge badge-abstain'>abstain</span></td><td>该拒未拒：评测条目期望拒答，但本次实际作答（未拒答）</td></tr>
+    </table>
+    <div class="note">归因链：① top-k 无金标准块 → retrieval；② 在融合候选中但排名低 → rerank；③ 金标准块进上下文仍答错 → generation；④ 该拒未拒 / 不该拒却拒 → abstain（内部 threshold）。完整 12 条坏例见同名 .json 报告。</div>
+  </div>
+
+  <div class="footer">旅游知识库 · 评测与回归（模块 9）· 真实报告：eval/reports/eval_20261222_165544.md / .json</div>
+</div>
+</body>
+</html>
