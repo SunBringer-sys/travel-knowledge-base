@@ -53,6 +53,8 @@ def env(tmp_path):
         "logging.path": str(tmp_path / "logs" / "app.log"),
     })
     app = create_app(settings=settings, static_dir=str(tmp_path / "no_static"), repo=repo)
+    # 管理端登录扩展：创建默认超级管理员账号并登录（旧用例以已登录态调用管理端接口）
+    repo.create_user("admin", "admin-pass-123", role="super_admin", tenant_id="default")
     yield {"repo": repo, "store": store, "app": app}
     set_biz_repo(None)
     set_object_store(None)
@@ -88,6 +90,14 @@ def _seed_unit(repo, unit_id="unit_0001", material_id="mat_0001", version="v1", 
     return repo.get_unit(unit_id)
 
 
+
+def _login(client, username="admin", password="admin-pass-123"):
+    """管理端登录（测试辅助）：写入 Cookie，后续请求自动携带会话。"""
+    r = client.post("/api/auth/login", json={"username": username, "password": password})
+    assert r.status_code == 200 and r.json()["code"] == 0, r.text
+    return client
+
+
 # ======================================================================
 # 列表
 # ======================================================================
@@ -104,6 +114,7 @@ def test_list_units_filters_and_fields(env):
     _seed_unit(repo, unit_id="unit_c", material_id="mat_0002", version="v2", status="已下架",
                category_code="attraction", chunk_id="chk_3b1c", title="西湖开放时间", content="全天开放")
     with TestClient(env["app"]) as client:
+        _login(client)
         r = client.get("/api/units")
         assert r.status_code == 200
         data = r.json()["data"]
@@ -155,6 +166,7 @@ def test_list_units_includes_latest_index_job_and_validates(env):
                      "material_version": "v1", "unit_id": "unit_0001", "status": "待执行",
                      "created_at": "2026-12-21T10:05:00+08:00"})
     with TestClient(env["app"]) as client:
+        _login(client)
         data = client.get("/api/units").json()["data"]
         job = data["items"][0]["latest_index_job"]
         assert job == {"job_id": "job_new", "job_type": "index", "status": "待执行", "error": None}
@@ -182,6 +194,7 @@ def test_unit_detail_structure_and_not_found(env):
                      "material_version": "v1", "unit_id": "unit_0001", "status": "成功", "progress": 100,
                      "created_at": "2026-12-21T10:00:00+08:00"})
     with TestClient(env["app"]) as client:
+        _login(client)
         r = client.get("/api/units/unit_0001")
         assert r.status_code == 200
         data = r.json()["data"]
@@ -223,6 +236,7 @@ def test_publish_success_only_submits_index_job(env):
     _seed_material(repo)
     _seed_unit(repo, status="待发布", chunk_id=None)
     with TestClient(env["app"]) as client:
+        _login(client)
         r = client.post("/api/units/unit_0001/publish")
         assert r.status_code == 200
         data = r.json()["data"]
@@ -253,6 +267,7 @@ def test_publish_rejects_non_waiting_and_active_job_and_submit_failure(env):
                      "material_version": "v1", "unit_id": "unit_run", "status": "执行中"})
     _seed_unit(repo, unit_id="unit_fail", status="待发布")
     with TestClient(env["app"]) as client:
+        _login(client)
         # 已发布/已下架 → 3002
         r = client.post("/api/units/unit_pub/publish")
         assert r.status_code == 409 and r.json()["code"] == 3002
@@ -277,6 +292,7 @@ def test_publish_rejects_non_waiting_and_active_job_and_submit_failure(env):
     try:
         before = len(repo._query_all("SELECT * FROM import_job"))
         with TestClient(env["app"]) as client:
+            _login(client)
             r = client.post("/api/units/unit_fail/publish")
         assert r.status_code == 500 and r.json()["code"] == 5003
         assert len(repo._query_all("SELECT * FROM import_job")) == before
@@ -294,6 +310,7 @@ def test_unpublish_success_keeps_record_and_submits_cleanup_job(env):
     _seed_material(repo)
     _seed_unit(repo, status="已发布", chunk_id="chk_pub_1", published_at="2026-12-21T10:00:00+08:00")
     with TestClient(env["app"]) as client:
+        _login(client)
         r = client.post("/api/units/unit_0001/unpublish")
         assert r.status_code == 200
         data = r.json()["data"]
@@ -306,7 +323,8 @@ def test_unpublish_success_keeps_record_and_submits_cleanup_job(env):
     assert unit is not None and unit["publish_status"] == "已下架"
     assert unit["chunk_id"] == "chk_pub_1"
     assert unit["published_at"] == "2026-12-21T10:00:00+08:00"
-    assert unit["updated_by"] == "system"
+    # 管理端登录扩展：下架写操作的 updated_by 记录当前登录用户名
+    assert unit["updated_by"] == "admin"
     # 投递一条 index 任务
     job = repo.get_job(data["cleanup_job_id"])
     assert job["job_type"] == "index" and job["status"] == "待执行"
@@ -323,6 +341,7 @@ def test_unpublish_rejects_wrong_status_and_submit_failure(env):
     _seed_unit(repo, unit_id="unit_fail", status="已发布", chunk_id="chk_fail",
                published_at="2026-12-20T10:00:00+08:00")
     with TestClient(env["app"]) as client:
+        _login(client)
         r = client.post("/api/units/unit_wait/unpublish")
         assert r.status_code == 409 and r.json()["code"] == 3003
         r = client.post("/api/units/unit_off/unpublish")
@@ -334,6 +353,7 @@ def test_unpublish_rejects_wrong_status_and_submit_failure(env):
     routes_unit_mod.submit_cleanup_job = lambda unit_id: (_ for _ in ()).throw(BizError(5002, "业务库读写失败"))
     try:
         with TestClient(env["app"]) as client:
+            _login(client)
             r = client.post("/api/units/unit_fail/unpublish")
         assert r.status_code == 500
         body = r.json()

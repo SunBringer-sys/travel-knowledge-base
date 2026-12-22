@@ -28,6 +28,9 @@
          先落库的行为不改）。
   - 本模块不直接调组件或存储（不查库、不调 Milvus/MongoDB/MinIO/模型网关）；不新增错误码与
     状态枚举；错误码只用既有值（4001/4002/4005/5004/5005）。
+  - 管理端登录扩展（见 `routes_auth.py`）：本接口保持匿名可用、不要求登录；若请求携带有效
+    管理端登录 Cookie，Query.acl 取当前用户 `acl_json`（未登录回退 `["public"]`），
+    `Query.user_id` 仍为 `anonymous`。
 
 路由挂载：由 `rag/api/app.py` 的 `ROUTER_MODULES`（`("rag.api.routes_qa", "router")`）自动挂载。
 """
@@ -370,11 +373,22 @@ async def ask_question(request: Request):
     # ---------------- 3) 生成 trace_id / record_id / session_id 并构造 Query ----------------
     trace_id = "trc_" + uuid.uuid4().hex[:12]
     record_id = "qa_" + uuid.uuid4().hex[:12]
+    # 管理端登录扩展：本期问答页仍匿名；若请求携带有效管理端登录 Cookie，则 Query.acl 取
+    # 当前用户 acl_json（未登录/无效/过期时回退 ["public"]，不改变匿名问答行为）
+    query_acl = ["public"]
+    try:
+        from rag.api.routes_auth import resolve_user_from_request
+
+        current_user = resolve_user_from_request(request)
+        if current_user and isinstance(current_user.get("acl_json"), list) and current_user.get("acl_json"):
+            query_acl = [str(x) for x in current_user["acl_json"] if str(x)] or ["public"]
+    except Exception:
+        query_acl = ["public"]
     query = Query(
         text=question,
         session_id=str(uuid.uuid4()),
         user_id="anonymous",
-        acl=["public"],
+        acl=query_acl,
     )
     asked_at = _now_iso()   # 本次提问时间（ISO 8601 +08:00；仅记录日志，落库时间由查询链记录）
     logger.info("问答请求进入：trace_id=%s record_id=%s asked_at=%s" % (trace_id, record_id, asked_at))

@@ -28,6 +28,12 @@ from rag.infra.errors import (
     CODE_UNIT_NOT_FOUND,
     BizError,
 )
+from rag.infra.auth import (
+    ROLE_ADMIN,
+    ROLES,
+    USER_STATUS_ACTIVE,
+    hash_password,
+)
 
 # 东八区时区（时间统一 ISO 8601 +08:00）
 CST = timezone(timedelta(hours=8))
@@ -46,7 +52,7 @@ SEED_CATEGORIES = [
 
 # JSON 字段（读时反序列化、写时序列化）
 _JSON_FIELDS = {
-    "acl", "title_path", "source_locator", "metadata",
+    "acl", "title_path", "source_locator", "metadata", "acl_json",
 }
 
 
@@ -200,6 +206,27 @@ SCHEMA_STATEMENTS = [
     )""",
     "CREATE INDEX IF NOT EXISTS idx_missed_qa_record ON missed_question(qa_record_id)",
     "CREATE INDEX IF NOT EXISTS idx_missed_asked_at ON missed_question(asked_at)",
+    # 管理端账号（AppUser 表，管理端登录扩展；username 唯一）
+    """CREATE TABLE IF NOT EXISTS app_user (
+        id TEXT PRIMARY KEY,
+        username TEXT NOT NULL UNIQUE,
+        password_hash TEXT NOT NULL,
+        salt TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT 'admin',
+        tenant_id TEXT NOT NULL DEFAULT 'default',
+        acl_json TEXT NOT NULL DEFAULT '["public"]',
+        status TEXT NOT NULL DEFAULT 'active',
+        created_at TEXT NOT NULL
+    )""",
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_app_user_username ON app_user(username)",
+    # 管理端会话（UserSession 表；只存 sha256(token) 摘要，不存明文 token）
+    """CREATE TABLE IF NOT EXISTS user_session (
+        token_hash TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL
+    )""",
+    "CREATE INDEX IF NOT EXISTS idx_user_session_user ON user_session(user_id)",
 ]
 
 # 各表允许更新的字段白名单（防止调用方传入任意列名）
@@ -406,6 +433,10 @@ class BizRepo:
         if filters.get("updated_to"):
             where.append("updated_at <= ?")
             params.append(filters["updated_to"])
+        # 管理端租户隔离：按 tenant 过滤资料（super_admin 不传该条件，看全部租户）
+        if filters.get("tenant"):
+            where.append("tenant = ?")
+            params.append(str(filters["tenant"]))
         where_sql = " AND ".join(where)
         total_row = self._query_one("SELECT COUNT(*) AS c FROM travel_material WHERE " + where_sql, params)
         total = int(total_row["c"]) if total_row else 0
@@ -569,6 +600,15 @@ class BizRepo:
             where.append("(title LIKE ? OR content LIKE ?)")
             kw = "%%%s%%" % filters["keyword"]
             params.extend([kw, kw])
+        # 管理端租户隔离：知识单元按来源资料所属 tenant 过滤（super_admin 不传该条件，看全部租户）
+        if filters.get("tenant"):
+            where.append(
+                "EXISTS (SELECT 1 FROM travel_material tm WHERE tm.material_id = knowledge_unit.source_material_id "
+                "AND (tm.version = knowledge_unit.source_material_version "
+                "OR knowledge_unit.source_material_version IS NULL OR knowledge_unit.source_material_version = '') "
+                "AND tm.tenant = ?)"
+            )
+            params.append(str(filters["tenant"]))
         where_sql = " AND ".join(where)
         total_row = self._query_one("SELECT COUNT(*) AS c FROM knowledge_unit WHERE " + where_sql, params)
         total = int(total_row["c"]) if total_row else 0
@@ -799,6 +839,89 @@ class BizRepo:
             sql += " WHERE " + " AND ".join(where)
         sql += " ORDER BY created_at DESC"
         return [dict(r) for r in self._query_all(sql, params)]
+
+    # ------------------------------------------------------------------
+    # AppUser / UserSession（管理端账号与会话：管理端登录 + 两级角色 + 租户隔离）
+    # ------------------------------------------------------------------
+    def create_user(self, username: str, password: str, role: str = ROLE_ADMIN,
+                    tenant_id: str = "default", acl: Optional[list] = None) -> dict:
+        """创建管理端账号：密码用 PBKDF2-HMAC-SHA256 + 随机盐哈希后入库，返回用户记录（不含明文密码）。
+
+        参数：
+            username: 登录名（唯一；去首尾空格后非空）
+            password: 明文密码（只在本方法内哈希，不落库）
+            role: 角色，仅 super_admin / admin
+            tenant_id: 所属租户（默认 default）
+            acl: 可访问的 acl 标签列表（默认 ["public"]）
+        异常：
+            ValueError: 参数非法（用户名为空/密码为空/角色非法）
+            BizError(5002): 业务库写入失败（如用户名重复触发唯一约束）
+        """
+        name = str(username or "").strip()
+        if not name:
+            raise ValueError("用户名不能为空")
+        if not str(password or ""):
+            raise ValueError("密码不能为空")
+        role_text = str(role or ROLE_ADMIN).strip()
+        if role_text not in ROLES:
+            raise ValueError("角色仅支持 super_admin / admin")
+        tenant_text = str(tenant_id or "default").strip() or "default"
+        acl_list = [str(x) for x in (acl or ["public"]) if str(x)] or ["public"]
+        password_hash, salt = hash_password(password)
+        user_id = "user_" + os.urandom(8).hex()
+        now = now_iso()
+        self._execute(
+            "INSERT INTO app_user(id, username, password_hash, salt, role, tenant_id, acl_json, status, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (user_id, name, password_hash, salt, role_text, tenant_text,
+             _dumps(acl_list), USER_STATUS_ACTIVE, now),
+        )
+        return self.get_user_by_id(user_id)  # type: ignore[return-value]
+
+    def get_user_by_id(self, user_id: str) -> Optional[dict]:
+        """按 id 读取管理端账号（含 password_hash / salt，仅内部鉴权使用；对外应经 public_user 过滤）。"""
+        row = self._query_one("SELECT * FROM app_user WHERE id = ?", (str(user_id or ""),))
+        return _row_to_dict(row)
+
+    def get_user_by_username(self, username: str) -> Optional[dict]:
+        """按用户名读取管理端账号（登录校验用；不存在返回 None）。"""
+        row = self._query_one("SELECT * FROM app_user WHERE username = ?", (str(username or "").strip(),))
+        return _row_to_dict(row)
+
+    def list_users(self) -> list[dict]:
+        """列出全部分管理端账号（按创建时间升序；只读）。"""
+        rows = self._query_all("SELECT * FROM app_user ORDER BY created_at ASC, username ASC")
+        return [_row_to_dict(r) for r in rows]  # type: ignore[misc]
+
+    def create_session(self, token_hash: str, user_id: str, created_at: str, expires_at: str) -> dict:
+        """写入一条管理端会话记录（只存 sha256(token) 摘要，不存明文 token）。"""
+        self._execute(
+            "INSERT INTO user_session(token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
+            (str(token_hash), str(user_id), str(created_at), str(expires_at)),
+        )
+        return {"token_hash": str(token_hash), "user_id": str(user_id),
+                "created_at": str(created_at), "expires_at": str(expires_at)}
+
+    def get_session(self, token_hash: str) -> Optional[dict]:
+        """按 token 摘要读取会话（不存在返回 None）。"""
+        row = self._query_one("SELECT * FROM user_session WHERE token_hash = ?", (str(token_hash or ""),))
+        return dict(row) if row else None
+
+    def delete_session(self, token_hash: str) -> int:
+        """删除指定会话（登出）；返回删除条数。"""
+        cur = self._execute("DELETE FROM user_session WHERE token_hash = ?", (str(token_hash or ""),))
+        return int(cur.rowcount or 0)
+
+    def delete_expired_sessions(self, now: Optional[str] = None) -> int:
+        """清理已过期会话（expires_at < 当前时间），返回清理条数（惰性清理，不影响鉴权正确性）。"""
+        ts = now or now_iso()
+        cur = self._execute("DELETE FROM user_session WHERE expires_at < ?", (ts,))
+        return int(cur.rowcount or 0)
+
+    def delete_user_sessions(self, user_id: str) -> int:
+        """删除某用户的全部会话（账号停用/重置密码时清理），返回删除条数。"""
+        cur = self._execute("DELETE FROM user_session WHERE user_id = ?", (str(user_id or ""),))
+        return int(cur.rowcount or 0)
 
 
 # ---------------------------------------------------------------------------

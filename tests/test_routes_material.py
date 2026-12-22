@@ -62,7 +62,10 @@ def env(tmp_path):
     set_object_store(store)
     settings = _settings(tmp_path)
     app = create_app(settings=settings, static_dir=str(tmp_path / "static_missing"), repo=repo)
-    yield {"repo": repo, "store": store, "app": app, "settings": settings, "tmp_path": tmp_path}
+    # 管理端登录扩展：创建默认超级管理员账号并登录（旧用例以已登录态调用管理端接口）
+    repo.create_user("admin", "admin-pass-123", role="super_admin", tenant_id="default")
+    session = {"client": None}
+    yield {"repo": repo, "store": store, "app": app, "settings": settings, "tmp_path": tmp_path, "session": session}
     set_biz_repo(None)
     set_object_store(None)
     reset_biz_repo_for_tests()
@@ -89,6 +92,19 @@ def _upload(client, **overrides):
     return client.post("/api/materials/upload", data=data, files=files)
 
 
+
+def _login(client, username="admin", password="admin-pass-123"):
+    """管理端登录（测试辅助）：写入 Cookie，后续请求自动携带会话。"""
+    r = client.post("/api/auth/login", json={"username": username, "password": password})
+    assert r.status_code == 200 and r.json()["code"] == 0, r.text
+    return client
+
+
+def _authed_client(env):
+    """创建已登录的 TestClient（测试辅助）：进入上下文后自动登录并返回。"""
+    return TestClient(env["app"])
+
+
 # ======================================================================
 # 上传
 # ======================================================================
@@ -96,6 +112,7 @@ def test_upload_success_creates_material_and_parse_job(env):
     """上传成功：code=0、待解析、v1、parse 任务待执行；库里多一条资料 + 一条 ImportJob；原文件进对象存储。"""
     repo = env["repo"]
     with TestClient(env["app"]) as client:
+        _login(client)
         resp = _upload(client)
     assert resp.status_code == 200
     body = resp.json()
@@ -115,7 +132,8 @@ def test_upload_success_creates_material_and_parse_job(env):
     assert material["parse_status"] == "待解析"
     assert material["tenant"] == "default" and material["acl"] == ["public"]
     assert material["file_format"] == ".md" and material["file_name"] == "shanghai_guide.md"
-    assert material["created_by"] == "system" and material["updated_by"] == "system"
+    # 管理端登录扩展：写操作的 created_by/updated_by 记录当前登录用户名
+    assert material["created_by"] == "admin" and material["updated_by"] == "admin"
     # 对象键：materials/{category_code}/{material_id}/{version}/{filename}
     expected_key = "materials/transport/%s/v1/shanghai_guide.md" % data["material_id"]
     assert material["source"] == expected_key and material["file_path"] == expected_key
@@ -129,6 +147,7 @@ def test_upload_success_creates_material_and_parse_job(env):
 def test_upload_validation_errors(env):
     """上传校验：缺文件 1002；缺 title/分类非五类/超长 1001；格式非法 2001；空文件 2002；非 UTF-8 2003。"""
     with TestClient(env["app"]) as client:
+        _login(client)
         # 缺文件 → 1002（不能落入全局 1001）
         r = client.post("/api/materials/upload", data={"category_code": "transport", "title": "t"})
         assert r.status_code == 400 and r.json()["code"] == 1002
@@ -174,6 +193,7 @@ def test_upload_size_limit_from_config(env):
     set_settings(env["settings"])
     try:
         with TestClient(env["app"]) as client:
+            _login(client)
             r = _upload(client, files={"file": ("big.md", b"a" * 5000, "text/markdown")})
         assert r.json()["code"] == 2002
     finally:
@@ -189,6 +209,7 @@ def test_upload_job_submit_failure_returns_5003_and_keeps_material(env, monkeypa
 
     monkeypatch.setattr(routes_material_mod, "submit_parse_job", broken_submit)
     with TestClient(env["app"]) as client:
+        _login(client)
         r = _upload(client)
     assert r.status_code == 500
     body = r.json()
@@ -208,6 +229,7 @@ def test_upload_store_failure_returns_5001_and_creates_nothing(env):
     set_object_store(BrokenStore())
     try:
         with TestClient(env["app"]) as client:
+            _login(client)
             r = _upload(client)
         assert r.status_code == 500 and r.json()["code"] == 5001
         assert env["repo"].list_materials({})[1] == 0
@@ -241,6 +263,7 @@ def test_list_materials_filters_and_pagination(env):
     """GET /api/materials：筛选 name/category_code/parse_status/时间区间；分页字段；parse_error 仅失败时返回。"""
     _seed_two_materials(env)
     with TestClient(env["app"]) as client:
+        _login(client)
         r = client.get("/api/materials")
         assert r.status_code == 200
         data = r.json()["data"]
@@ -279,6 +302,7 @@ def test_list_materials_filters_and_pagination(env):
 def test_list_materials_param_validation(env):
     """列表参数校验（1001）：page/pageSize 越界、parse_status 非枚举、category_code 非五类、日期非法或起>止。"""
     with TestClient(env["app"]) as client:
+        _login(client)
         for qs in (
             "page=0", "pageSize=0", "pageSize=101",
             "parse_status=解析中ing", "category_code=unknown",
@@ -296,6 +320,7 @@ def test_material_detail_structure_and_not_found(env):
     """GET /api/materials/{id}：material/latest_parse_job/unit_summary/units 结构；不存在 2004。"""
     repo = env["repo"]
     with TestClient(env["app"]) as client:
+        _login(client)
         # 先上传一份资料（得到 parse 任务）
         up = _upload(client).json()["data"]
         mid = up["material_id"]
@@ -342,6 +367,7 @@ def test_reupload_creates_new_version_and_keeps_old(env):
     """POST /api/materials/{id}/reupload：生成 v2、previous_version=v1、旧版本保留、投递新 parse 任务。"""
     repo = env["repo"]
     with TestClient(env["app"]) as client:
+        _login(client)
         up = _upload(client).json()["data"]
         mid = up["material_id"]
         new_content = "# 上海交通指南\n\n## 新版\n\n新增地铁 18 号线。\n".encode("utf-8")
@@ -376,6 +402,7 @@ def test_reupload_not_found_and_file_validation(env):
     """重新上传：资料不存在 2004；缺文件 1002；非法格式 2001；非 UTF-8 2003。"""
     repo = env["repo"]
     with TestClient(env["app"]) as client:
+        _login(client)
         # 不存在 → 2004
         r = client.post("/api/materials/mat_missing/reupload",
                         files={"file": ("a.md", _md_bytes(), "text/markdown")})
@@ -402,6 +429,7 @@ def test_reupload_job_submit_failure_returns_5003(env, monkeypatch):
     """重新上传：submit_parse_job 抛异常 → 5003，新版本记录不回滚。"""
     repo = env["repo"]
     with TestClient(env["app"]) as client:
+        _login(client)
         up = _upload(client).json()["data"]
         mid = up["material_id"]
 

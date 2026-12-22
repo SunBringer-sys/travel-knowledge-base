@@ -22,9 +22,10 @@
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 
 from rag.api.app import ok_response
+from rag.api.routes_auth import _unit_visible_to, require_admin, tenant_filter_for
 from rag.infra.biz_repo import get_biz_repo
 from rag.infra.errors import (
     CODE_INDEX_JOB_RUNNING,
@@ -210,8 +211,13 @@ def list_units(
     keyword: Optional[str] = Query(None),
     page: int = Query(1),
     pageSize: int = Query(DEFAULT_PAGE_SIZE),
+    user: dict = Depends(require_admin),
 ):
-    """知识单元列表：按来源资料/分类/发布状态/关键词筛选，按 updated_at 倒序分页返回。"""
+    """知识单元列表：按来源资料/分类/发布状态/关键词筛选，按 updated_at 倒序分页返回。
+
+    数据范围：admin 只返回自己 tenant_id 来源资料的单元（total 与分页同口径）；
+    super_admin 看全部租户。
+    """
     page_int, size_int = _check_page(page, pageSize)
     checked = _check_filters(category_code, publish_status, keyword)
     filters = {
@@ -219,6 +225,8 @@ def list_units(
         "category_code": checked["category_code"],
         "publish_status": checked["publish_status"],
         "keyword": checked["keyword"],
+        # 租户过滤：super_admin 为 None（不过滤）；admin 为自己的 tenant_id
+        "tenant": tenant_filter_for(user),
     }
     repo = get_biz_repo()
     items, total = repo.list_units(filters, page=page_int, page_size=size_int)
@@ -235,11 +243,17 @@ def list_units(
 # 4.2 知识单元详情：GET /api/units/{unit_id}
 # ===========================================================================
 @router.get("/{unit_id}")
-def get_unit_detail(unit_id: str):
-    """知识单元详情：基本信息 + 知识内容 + 来源资料与原文定位 + 最近索引任务。"""
+def get_unit_detail(unit_id: str, user: dict = Depends(require_admin)):
+    """知识单元详情：基本信息 + 知识内容 + 来源资料与原文定位 + 最近索引任务。
+
+    数据范围：admin 访问非本租户知识单元返回 404（3001，不暴露对象存在性）；super_admin 放行。
+    """
     repo = get_biz_repo()
     unit = repo.get_unit(unit_id)
     if unit is None:
+        raise BizError(CODE_UNIT_NOT_FOUND, "知识单元不存在")
+    # 租户校验：admin 只能查看本租户来源资料的知识单元；越权按“知识单元不存在”404 处理
+    if not _unit_visible_to(user, repo, unit):
         raise BizError(CODE_UNIT_NOT_FOUND, "知识单元不存在")
     category_names = _category_name_map(repo)
     material_id = str(unit.get("source_material_id") or "")
@@ -284,11 +298,17 @@ def get_unit_detail(unit_id: str):
 # 4.3 发布知识单元：POST /api/units/{unit_id}/publish
 # ===========================================================================
 @router.post("/{unit_id}/publish")
-def publish_unit(unit_id: str):
-    """发布知识单元：只投递 index 任务，不修改知识单元任何字段（保持 待发布、chunk_id 为空）。"""
+def publish_unit(unit_id: str, user: dict = Depends(require_admin)):
+    """发布知识单元：只投递 index 任务，不修改知识单元任何字段（保持 待发布、chunk_id 为空）。
+
+    数据范围：admin 发布非本租户知识单元返回 404（3001，不暴露对象存在性）；super_admin 放行。
+    """
     repo = get_biz_repo()
     unit = repo.get_unit(unit_id)
     if unit is None:
+        raise BizError(CODE_UNIT_NOT_FOUND, "知识单元不存在")
+    # 租户校验：admin 只能发布本租户来源资料的知识单元；越权按“知识单元不存在”404 处理
+    if not _unit_visible_to(user, repo, unit):
         raise BizError(CODE_UNIT_NOT_FOUND, "知识单元不存在")
     # 1) 状态校验：仅 待发布 允许发布（已发布/已下架 → 3002；已下架默认不允许重新发布 T5）
     if str(unit.get("publish_status") or "") != "待发布":
@@ -313,19 +333,25 @@ def publish_unit(unit_id: str):
 # 4.4 下架知识单元：POST /api/units/{unit_id}/unpublish
 # ===========================================================================
 @router.post("/{unit_id}/unpublish")
-def unpublish_unit(unit_id: str):
-    """下架知识单元：置 已下架（保留记录与 chunk_id/published_at）→ 投递 index 清理任务。"""
+def unpublish_unit(unit_id: str, user: dict = Depends(require_admin)):
+    """下架知识单元：置 已下架（保留记录与 chunk_id/published_at）→ 投递 index 清理任务。
+
+    数据范围：admin 下架非本租户知识单元返回 404（3001，不暴露对象存在性）；super_admin 放行。
+    """
     repo = get_biz_repo()
     unit = repo.get_unit(unit_id)
     if unit is None:
         raise BizError(CODE_UNIT_NOT_FOUND, "知识单元不存在")
+    # 租户校验：admin 只能下架本租户来源资料的知识单元；越权按“知识单元不存在”404 处理
+    if not _unit_visible_to(user, repo, unit):
+        raise BizError(CODE_UNIT_NOT_FOUND, "知识单元不存在")
     # 1) 状态校验：仅 已发布 允许下架（待发布/已下架 → 3003）
     if str(unit.get("publish_status") or "") != "已发布":
         raise BizError(CODE_UNIT_CANNOT_UNPUBLISH, "当前状态不可下架，请刷新后重试")
-    # 2) 置已下架：保留 chunk_id / published_at 用于追溯；不物理删除记录
+    # 2) 置已下架：保留 chunk_id / published_at 用于追溯；不物理删除记录；updated_by=当前用户名
     updated = repo.update_unit(unit_id, {
         "publish_status": "已下架",
-        "updated_by": "system",
+        "updated_by": str(user.get("username") or "system"),
         "updated_at": _now_iso(),
     })
     chunk_id = (updated or unit).get("chunk_id")

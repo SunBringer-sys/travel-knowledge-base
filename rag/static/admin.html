@@ -208,14 +208,65 @@
   .modal-title { font-size: 15px; font-weight: 600; margin-bottom: 8px; }
   .modal-body { font-size: 13px; color: #555555; margin-bottom: 14px; }
   .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+  /* ================= 管理端登录扩展（登录态 + 页头用户信息） ================= */
+  .topbar-right { display: flex; align-items: center; gap: 14px; }
+  .auth-box { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #333333; }
+  .auth-box .role-tag {
+    display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px;
+    color: #1E40AF; background: #DBEAFE; border: 1px solid #B7C7E8;
+  }
+  /* 未登录时隐藏主界面，显示登录遮罩 */
+  body.logged-out .shell { display: none; }
+  body:not(.logged-out) #login-screen { display: none; }
+  .login-mask {
+    display: flex; align-items: center; justify-content: center;
+    min-height: calc(100vh - 46px); padding: 24px; background: #F5F5F5;
+  }
+  .login-card {
+    width: 360px; max-width: 100%; padding: 24px 26px; background: #FFFFFF;
+    border: 1px solid #D9D9D9; border-radius: 6px; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+  }
+  .login-title { font-size: 17px; font-weight: 600; margin-bottom: 6px; }
+  .login-sub { font-size: 12px; color: #777777; margin-bottom: 16px; }
+  .login-row { margin-bottom: 12px; }
+  .login-row label { display: block; font-size: 12px; color: #555555; margin-bottom: 4px; }
+  .login-row input { width: 100%; height: 34px; }
+  .login-card .btn.primary { width: 100%; height: 36px; margin-top: 6px; }
+  .login-msg { min-height: 20px; margin-top: 4px; }
 </style>
 </head>
-<body>
+<body class="logged-out">
   <!-- 顶部栏 -->
   <header class="topbar">
     <div class="brand">旅游知识库 · 管理端</div>
-    <div class="desc">资料管理（模块 1）与知识单元管理（模块 2）</div>
+    <div class="topbar-right">
+      <div class="desc">资料管理（模块 1）与知识单元管理（模块 2）</div>
+      <!-- 登录后显示：用户名 + 角色 + 退出按钮 -->
+      <div id="auth-box" class="auth-box" style="display:none;">
+        <span id="auth-user"></span>
+        <span id="auth-role" class="role-tag"></span>
+        <button id="btn-logout" class="btn small" type="button">退出</button>
+      </div>
+    </div>
   </header>
+
+  <!-- 登录表单（未登录时显示；登录成功进入原管理界面） -->
+  <div id="login-screen" class="login-mask" aria-label="管理端登录">
+    <form id="login-form" class="login-card" autocomplete="off">
+      <div class="login-title">旅游知识库 · 管理端登录</div>
+      <div class="login-sub">管理端需登录后使用；用户端问答无需登录。</div>
+      <div class="login-row">
+        <label for="login-username">用户名</label>
+        <input id="login-username" type="text" maxlength="64" autocomplete="username" placeholder="请输入用户名">
+      </div>
+      <div class="login-row">
+        <label for="login-password">密码</label>
+        <input id="login-password" type="password" maxlength="128" autocomplete="current-password" placeholder="请输入密码">
+      </div>
+      <div id="login-msg" class="err-text login-msg" role="alert"></div>
+      <button id="btn-login" class="btn primary" type="submit">登录</button>
+    </form>
+  </div>
 
   <div class="shell">
     <!-- 左侧菜单：资料管理 → #materials；知识单元 → #units（模块 2 接上） -->
@@ -637,10 +688,55 @@
     return tag(text, JOB_STATUS_CLASS[text] || "");
   }
 
+  // ---------------- 管理端登录态（管理端登录 + 两级角色 + 租户隔离扩展） ----------------
+  // 登录用户信息（未登录为 null）；登录成功进入原管理界面，401 切回登录表单。
+  var authState = { user: null };
+
+  /** 当前是否已登录（管理端）。 */
+  function isLoggedIn() { return !!(authState && authState.user); }
+
+  /** 角色中文名（仅 super_admin / admin 两种角色）。 */
+  function roleLabel(role) {
+    if (role === "super_admin") { return "超级管理员"; }
+    if (role === "admin") { return "管理员"; }
+    return String(role || "");
+  }
+
+  /** 显示登录表单（隐藏主界面与页头用户信息；message 为可选的提示文案）。 */
+  function showLoginScreen(message) {
+    document.body.classList.add("logged-out");
+    document.getElementById("login-screen").style.display = "flex";
+    document.getElementById("auth-box").style.display = "none";
+    document.getElementById("auth-user").textContent = "";
+    document.getElementById("auth-role").textContent = "";
+    var msgEl = document.getElementById("login-msg");
+    msgEl.textContent = message || "";
+  }
+
+  /** 进入管理界面（登录成功/已登录）：隐藏登录表单，页头显示用户名+角色+退出。 */
+  function enterAdmin(user) {
+    authState.user = user || null;
+    document.body.classList.remove("logged-out");
+    document.getElementById("login-screen").style.display = "none";
+    var box = document.getElementById("auth-box");
+    document.getElementById("auth-user").textContent = String((user && user.username) || "");
+    document.getElementById("auth-role").textContent = roleLabel(user && user.role);
+    box.style.display = "flex";
+    handleRoute();
+  }
+
+  /** 登录失效处理（接口返回 401 时由 apiRequest 调用）：清空登录态并切回登录表单。 */
+  function handleUnauthorized() {
+    if (!isLoggedIn() && document.body.classList.contains("logged-out")) { return; }
+    authState.user = null;
+    showLoginScreen("登录已过期或未登录，请重新登录");
+  }
+
   // ---------------- 统一请求封装 ----------------
   /**
    * 发送请求并解析统一响应 {code, message, data}。
    * 成功返回 data；非 0 抛出 Error（含 code 与中文 message）；网络异常抛出可读中文错误。
+   * 管理端登录扩展：接口返回 401（未登录/会话过期）时切回登录表单。
    */
   function apiRequest(url, options) {
     var opts = options || {};
@@ -656,6 +752,12 @@
         throw new Error("服务返回内容异常，请稍后重试");
       }
       if (body.code !== 0) {
+        if (body.code === 401) {
+          // 未登录/登录过期：切回登录表单（登录接口本身的 401 不触发切换）
+          if (String(url || "").indexOf("/api/auth/login") !== 0) {
+            handleUnauthorized();
+          }
+        }
         var err = new Error(body.message || "请求失败，请稍后重试");
         err.code = body.code;
         throw err;
@@ -756,6 +858,8 @@
 
   /** 解析当前 hash 并分派到已注册的路由处理器。 */
   function handleRoute() {
+    // 未登录时不触发任何管理端数据请求（页面停留在登录表单）
+    if (!isLoggedIn()) { return; }
     var hash = window.location.hash || "#materials";
     for (var i = 0; i < routes.length; i++) {
       var matched = hash.match(routes[i].pattern);
@@ -1295,8 +1399,48 @@
     registerRoute: registerRoute,
     showView: showView,
     toast: toast,
-    route: handleRoute
+    route: handleRoute,
+    isLoggedIn: isLoggedIn
   };
+
+  // ---------------- 登录表单与退出事件 ----------------
+  // 登录提交：POST /api/auth/login（成功后服务端下发 HttpOnly Cookie，进入管理界面）
+  document.getElementById("login-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var usernameEl = document.getElementById("login-username");
+    var passwordEl = document.getElementById("login-password");
+    var msgEl = document.getElementById("login-msg");
+    var btn = document.getElementById("btn-login");
+    var username = String(usernameEl.value || "").trim();
+    var password = String(passwordEl.value || "");
+    if (!username || !password) {
+      msgEl.textContent = "请输入用户名和密码";
+      return;
+    }
+    msgEl.textContent = "";
+    btn.disabled = true;
+    apiPost("/api/auth/login", { username: username, password: password }).then(function (data) {
+      passwordEl.value = "";
+      enterAdmin(data && data.user);
+    }, function (err) {
+      msgEl.textContent = (err && err.message) ? err.message : "登录失败，请重试";
+    }).then(function () {
+      btn.disabled = false;
+    });
+  });
+
+  // 退出按钮：POST /api/auth/logout → 清除登录态并切回登录表单
+  document.getElementById("btn-logout").addEventListener("click", function () {
+    apiPost("/api/auth/logout", {}).then(function () {
+      // 忽略结果：无论后端返回如何都切回登录态
+    }, function () {
+      // 忽略错误：仍然切回登录态
+    }).then(function () {
+      authState.user = null;
+      document.getElementById("login-password").value = "";
+      showLoginScreen("");
+    });
+  });
 
   // 首次进入：按当前 hash 渲染（默认 #materials；用 replaceState 避免触发额外 hashchange）
   if (!window.location.hash) {
@@ -1304,7 +1448,15 @@
       window.history.replaceState(null, "", "#materials");
     }
   }
-  handleRoute();
+  // 启动登录态检查：GET /api/auth/me（已登录进入管理界面；未登录停留在登录表单）
+  showLoginScreen("");
+  apiGet("/api/auth/me").then(function (data) {
+    if (data && data.user) {
+      enterAdmin(data.user);
+    }
+  }).catch(function () {
+    // 未登录（401）或其他异常：停留在登录表单
+  });
 })();
 </script>
 <script>
@@ -1596,6 +1748,8 @@
 
   /** 初始化 04 列表视图：填充下拉、绑定筛选/分页/行内操作事件。 */
   function initUnitListView() {
+    // 未登录时不发管理端数据请求（登录成功进入管理界面后再由路由加载）
+    if (!T.isLoggedIn || !T.isLoggedIn()) { return; }
     ensureCategoryOptions();
     ensureMaterialOptions();
     document.getElementById("btn-unit-query").addEventListener("click", function () {
@@ -1825,7 +1979,8 @@
 
   initUnitListView();
   initUnitDetailView();
-  // 模块 2 路由注册完成后重新解析当前 hash（初始 hash 若为 #units / #unit/ 走模块 2 视图）
+  // 模块 2 路由注册完成后重新解析当前 hash（未登录时 TravelAdmin.route 不会触发数据请求；
+  // 登录成功后 TravelAdmin.enterAdmin 会再次调用 handleRoute 解析当前 hash）
   T.route();
 })();
 </script>

@@ -12,6 +12,8 @@
 
 ### 0.2 前置约定（硬规则，来自 PRD 9.1 / 总纲 / CLAUDE.md）
 
+> 管理端登录扩展（后续扩展，详见 `5_各个模块的文档/10_管理端登录与数据隔离/…-SPEC.md`）：本模块 4 个接口 `/api/materials*` 均需登录（未登录 HTTP 401 统一错误响应 `{code:401,...,data:null}`）；列表按当前用户 `tenant_id` 过滤（`super_admin` 看全部），`total` 同口径；详情/重新上传访问非本租户资料返回 404（`2004`，与资料不存在一致，不暴露存在性）；上传资料的 `tenant` 取当前用户 `tenant_id`，写操作 `created_by/updated_by` 记录当前用户名。
+
 - 状态枚举不新增：
   - 资料解析状态 `TravelMaterial.parse_status`：`待解析` / `解析中` / `解析完成` / `解析失败`（仅这 4 个值）。
   - 知识单元发布状态 `KnowledgeUnit.publish_status`：`待发布` / `已发布` / `已下架`（本模块只读展示，不写）。

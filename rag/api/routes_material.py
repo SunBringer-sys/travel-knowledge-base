@@ -23,9 +23,11 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
-from fastapi import APIRouter, File, Form, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 
 from rag.api.app import ok_response
+from rag.api.routes_auth import require_admin, tenant_filter_for
+from rag.infra.auth import is_super_admin
 from rag.infra.biz_repo import get_biz_repo
 from rag.infra.config import get_settings
 from rag.infra.errors import (
@@ -326,9 +328,11 @@ async def upload_material(
     title: str = Form(...),
     description: Optional[str] = Form(None),
     file: Optional[UploadFile] = File(None),
+    user: dict = Depends(require_admin),
 ):
     """上传旅游资料：校验 → MinIO 写原文件 → 建 TravelMaterial（待解析）→ 投递 parse 任务。
 
+    权限：需已登录（未登录 401）；资料归入当前用户 tenant_id；created_by/updated_by=当前用户名。
     返回 data：material_id、version(v1)、title、category_code、file_name、file_format、
     file_size、parse_status(待解析)、job_id、job_type(parse)、job_status(待执行)、created_at。
     """
@@ -346,7 +350,12 @@ async def upload_material(
     # 原文件写 MinIO：失败抛 BizError(5001)，不创建业务记录
     get_object_store().put(key, data)
 
-    # 写 TravelMaterial：parse_status=待解析；source 记录对象键；tenant/acl 用默认值
+    # 当前登录用户：写入资料所属租户与操作人（created_by/updated_by 改为当前用户名）
+    operator = str(user.get("username") or "system")
+    owner_tenant = str(user.get("tenant_id") or "default")
+    user_acl = user.get("acl_json") if isinstance(user.get("acl_json"), list) else ["public"]
+
+    # 写 TravelMaterial：parse_status=待解析；source 记录对象键；tenant 取当前用户租户
     created = repo.create_material({
         "material_id": material_id,
         "version": version,
@@ -358,11 +367,11 @@ async def upload_material(
         "file_format": file_format,
         "file_size": len(data),
         "file_path": key,
-        "tenant": "default",
-        "acl": ["public"],
+        "tenant": owner_tenant,
+        "acl": list(user_acl or ["public"]),
         "parse_status": "待解析",
-        "created_by": "system",
-        "updated_by": "system",
+        "created_by": operator,
+        "updated_by": operator,
     })
 
     # 投递 parse 任务（模块 6 投递入口，只写 ImportJob，不改资料状态；失败 → 5003）
@@ -396,8 +405,12 @@ def list_materials(
     updated_to: Optional[str] = Query(None),
     page: int = Query(1),
     pageSize: int = Query(DEFAULT_PAGE_SIZE),
+    user: dict = Depends(require_admin),
 ):
-    """资料列表：按名称/分类/解析状态/更新时间筛选，分页返回（默认每页 10 条，最大 100）。"""
+    """资料列表：按名称/分类/解析状态/更新时间筛选，分页返回（默认每页 10 条，最大 100）。
+
+    数据范围：admin 只返回本 tenant_id 的资料（total 与分页同口径）；super_admin 看全部租户。
+    """
     page_int, size_int = _check_page(page, pageSize)
     category = str(category_code or "").strip()
     if category and category not in CATEGORY_CODES:
@@ -414,6 +427,8 @@ def list_materials(
         "parse_status": status,
         "updated_from": from_norm,
         "updated_to": to_norm,
+        # 租户过滤：super_admin 为 None（不过滤）；admin 为自己的 tenant_id
+        "tenant": tenant_filter_for(user),
     }
     items, total = repo.list_materials(filters, page=page_int, page_size=size_int)
     category_names = _category_name_map(repo)
@@ -429,11 +444,18 @@ def list_materials(
 # 4.3 资料详情：GET /api/materials/{material_id}
 # ===========================================================================
 @router.get("/{material_id}")
-def get_material_detail(material_id: str, version: Optional[str] = Query(None)):
-    """资料详情：基本信息 + 最近一条 parse 任务 + 知识单元统计（全量） + 知识单元列表（前 50 条）。"""
+def get_material_detail(material_id: str, version: Optional[str] = Query(None),
+                        user: dict = Depends(require_admin)):
+    """资料详情：基本信息 + 最近一条 parse 任务 + 知识单元统计（全量） + 知识单元列表（前 50 条）。
+
+    数据范围：admin 访问非本租户资料返回 404（2004，不暴露对象存在性）；super_admin 放行。
+    """
     repo = get_biz_repo()
     material = repo.get_material(material_id, version)
     if material is None:
+        raise BizError(CODE_MATERIAL_NOT_FOUND, "资料不存在")
+    # 租户校验：admin 只能访问自己 tenant_id 的资料；越权按“资料不存在”404 处理
+    if not is_super_admin(user) and str(material.get("tenant") or "default") != str(user.get("tenant_id") or "default"):
         raise BizError(CODE_MATERIAL_NOT_FOUND, "资料不存在")
     used_version = str(material.get("version") or "")
     category_names = _category_name_map(repo)
@@ -495,16 +517,23 @@ def get_material_detail(material_id: str, version: Optional[str] = Query(None)):
 # 4.4 重新上传资料（生成新版本）：POST /api/materials/{material_id}/reupload
 # ===========================================================================
 @router.post("/{material_id}/reupload")
-async def reupload_material(material_id: str, file: Optional[UploadFile] = File(None)):
+async def reupload_material(material_id: str, file: Optional[UploadFile] = File(None),
+                            user: dict = Depends(require_admin)):
     """重新上传生成新版本：版本号递增（v1 → v2），旧版本记录保留；投递新版本 parse 任务。
 
+    权限：需已登录；admin 重新上传非本租户资料返回 404（2004，不暴露对象存在性）；super_admin 放行。
     说明：T6 默认不允许修改名称/分类/说明，新版本沿用旧记录的 title/category_code/description/
-    tenant/acl；旧版本已发布知识单元自动下架与删向量、清缓存由模块 6 Worker 异步执行。
+    tenant/acl；旧版本已发布知识单元自动下架与删向量、清缓存由模块 6 Worker 异步执行；
+    created_by/updated_by 记录当前用户名。
     """
     repo = get_biz_repo()
     old = repo.get_material(material_id)  # 默认取最新版本
     if old is None:
         raise BizError(CODE_MATERIAL_NOT_FOUND, "资料不存在")
+    # 租户校验：admin 只能重新上传自己 tenant_id 的资料；越权按“资料不存在”404 处理
+    if not is_super_admin(user) and str(old.get("tenant") or "default") != str(user.get("tenant_id") or "default"):
+        raise BizError(CODE_MATERIAL_NOT_FOUND, "资料不存在")
+    operator = str(user.get("username") or "system")
 
     settings = get_settings()
     data, file_name, file_format = await _validate_upload_file(file, settings)
@@ -530,8 +559,8 @@ async def reupload_material(material_id: str, file: Optional[UploadFile] = File(
         "tenant": old.get("tenant") or "default",
         "acl": old.get("acl") or ["public"],
         "parse_status": "待解析",
-        "created_by": "system",
-        "updated_by": "system",
+        "created_by": operator,
+        "updated_by": operator,
     })
 
     # 投递新版本 parse 任务（失败 → 5003，已写的新版本记录不回滚）

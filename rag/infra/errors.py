@@ -35,6 +35,12 @@ CODE_QA_PARAM_INVALID = 4001         # 问答参数校验失败（/api/qa/ask �
 CODE_QA_RATE_LIMITED = 4002          # 请求过于频繁（限流）
 CODE_QA_INTERNAL = 4005              # 问答链路内部错误（SSE error 事件）
 
+# 管理端登录扩展（管理端登录 + 两级角色 + 租户隔离）：未登录/登录失效
+# 说明：为保持模块 8 统一错误码表 ERROR_TABLE 封闭（不新增未登记错误码），401 不作为
+#       ERROR_TABLE 新条目，仅作为 HTTP 状态同值码由 routes_auth / 依赖直接返回
+#       （统一响应 {code: 401, message, data: null} + HTTP 401）。
+CODE_AUTH_REQUIRED = 401             # 未登录或登录已过期（HTTP 401）
+
 # 5xxx 存储/模型依赖
 CODE_OBJECT_STORE_FAILED = 5001      # 文件存储（MinIO）写入失败
 CODE_BIZ_DB_FAILED = 5002            # 业务库读写失败
@@ -122,6 +128,7 @@ __all__ = [
     "CODE_QA_PARAM_INVALID",
     "CODE_QA_RATE_LIMITED",
     "CODE_QA_INTERNAL",
+    "CODE_AUTH_REQUIRED",
     "CODE_OBJECT_STORE_FAILED",
     "CODE_BIZ_DB_FAILED",
     "CODE_JOB_SUBMIT_FAILED",
