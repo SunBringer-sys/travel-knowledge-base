@@ -104,7 +104,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - 用户端不做注册登录，游客直接单轮问答；不做会话历史、多轮对话。
 - 管理端只保留资料上传/列表/详情、知识单元查看/发布/下架；不做资料删除/替换/编辑，不做知识单元新增/编辑/删除。
-- 不做角色权限、操作记录、系统配置、未命中问题管理页、问答记录页、发布审核流、多语言、图片解析、模型微调、运营统计看板。
+- 管理端鉴权（后续扩展已落地）：管理端登录 + 两级角色（`super_admin` / `admin`）+ 租户隔离（`tenant_id`），所有管理端接口（`/api/materials*`、`/api/units*`）需登录（未登录 401）；账号由 `python -m rag.main create-user` 创建；用户端问答仍匿名（`/api/qa/ask` 公开可用）；会话用 SQLite `user_session` 表 + HttpOnly `SameSite=Lax` 的 `tk_session` Cookie，token 只存 sha256 摘要；**不做完整 RBAC 菜单权限、不做自助注册、不做发布审核流、不做用户管理页面**。
+- 不做操作记录、系统配置、未命中问题管理页、问答记录页、发布审核流、多语言、图片解析、模型微调、运营统计看板。
 - 问答记录只落库（MongoDB），不做管理页面。
 - 产品名：旅游知识库；用户端形态：网页；资料格式：Markdown 为主，PDF 可选。
 - 分类固定五类：交通、景点、线路、美食、酒店，不设子分类。

@@ -25,7 +25,7 @@
 - **统一响应与错误码**（总纲 7.4）：统一 `{code, message, data}`；错误码按域 `1xxx` 参数校验、`2xxx` 资料/解析、`3xxx` 知识单元、`4xxx` 问答、`5xxx` 存储/模型依赖；**本模块负责登记全部错误码，不新增未列过的码**。
 - **进程分离（总纲 3.5）**：`python -m rag.main api`（在线查询链 + 管理端接口 + 静态页面）与 `python -m rag.main worker`（离线导入链）分进程、不共享内存缓存；任务通过 SQLite `import_job` 传递；`rag/main.py` 只负责角色启动，不重复实现业务逻辑（worker 角色调用模块 6 `run_worker_loop()`）。
 - **归属口径（与拆分清单 v1.1 的差异，见 §6.3）**：`registry.py` 归模块 7（模块 7 v1.1 owner）；`app.py` 与 `main.py` 归本模块；`contracts/*`、`infra/*`、`config/`、`tests/test_contracts.py`/`test_infra.py`/`test_app.py` 归本模块。
-- **安全（总纲 8.4）**：密钥（模型 API Key、数据库密码）只从环境变量 / `.env` 读取，不入库、不进提交目录（`.gitignore`）；本期无登录、局域网/本地部署（默认仅本机可访问，部署 VM 时按 `server.host` 配置改内网地址，待确认）；禁止路径遍历；日志与异常信息不打印密钥。
+- **安全（总纲 8.4）**：密钥（模型 API Key、数据库密码）只从环境变量 / `.env` 读取，不入库、不进提交目录（`.gitignore`）；局域网/本地部署（默认仅本机可访问，部署 VM 时按 `server.host` 配置改内网地址，待确认）；禁止路径遍历；日志与异常信息不打印密钥。**管理端登录扩展（后续扩展）**：管理端接口需登录，会话用 SQLite `user_session` 表 + HttpOnly Cookie，token 只存 sha256 摘要；用户端问答仍匿名。
 - **不引入 LangChain / LangGraph / LlamaIndex**（CLAUDE.md）；不引入图数据库 / Redis（C5）。
 - **统一错误码与配置项名称以本 Spec 为准**（其他 Spec 评审后回写；本模块不改其他 Spec）。
 
@@ -209,6 +209,7 @@
   - HTTP 状态口径：模块 1/2 仅明确 404 为 2004/3001；其余按上表默认（业务状态冲突 3002/3003/3004 → 409，文件/参数校验 → 400，存储/模型 → 500，限流 → 429）；如有不同以模块 Spec 为准并在评审时回写（标待确认：3002～3004 的 409 为默认口径）。
   - 问答域（`/api/qa/ask`）流前错误返回 JSON（HTTP 400/429），流内错误走 SSE `error` 事件（HTTP 200）；本模块不改变该口径。
   - 本模块不建议新增错误码；如需新增，先在错误码表登记再实现。
+  - **管理端登录扩展（后续扩展）**：未登录/会话失效统一返回 `{code: 401, message, data: null}` + HTTP 401；`401` 为 HTTP 状态同值码，**不写入本表 `ERROR_TABLE`**（保持 `ERROR_TABLE` 既有键集合不变）。登录参数校验沿用 `1001`。
 
 ### 4.3 `main.py` 角色与启动方式
 
@@ -282,6 +283,9 @@
 | `eval.judge_temperature` | `0` | 评测判分温度（`0` 保证判分稳定） | 9 | 模块 9 T10 |
 | `eval.concurrency` | `1` | 评测并发题数（默认顺序执行） | 9 | 模块 9 T10 |
 | `eval.sample_ratio` | `1.0` | 评测抽样比例（`1.0` = 全量） | 9 | 模块 9 T10 |
+| `auth.cookie_name` | `tk_session` | 管理端会话 Cookie 名（HttpOnly + SameSite=Lax） | 10（管理端登录扩展） | 10_管理端登录与数据隔离 SPEC §0.5 |
+| `auth.session_ttl_seconds` | `604800` | 管理端会话有效期（秒，默认 7 天） | 10（管理端登录扩展） | 10_管理端登录与数据隔离 SPEC §0.5 |
+| `auth.cookie_secure` | `false` | 管理端 Cookie 是否仅 HTTPS | 10（管理端登录扩展） | 10_管理端登录与数据隔离 SPEC §0.5 |
 
 - **说明**：配置项名称以本表为准（其他 Spec 评审后回写）；未在本表但其他 Spec 出现的临时名按本表归一（如 `embedding.provider=local` 对应“BGE-M3 本地 CPU 默认”）。`config/config.example.yaml` 提供全部非密钥项示例；密钥项只出现在 `.env.example`（占位符，不含真实密钥，入提交目录）与本地 `.env`（不入库）。
 

@@ -101,3 +101,9 @@ eval:
   judge_temperature: 0
   concurrency: 1
   sample_ratio: 1.0
+
+# ---------------- 管理端登录（管理端登录 + 两级角色 + 租户隔离扩展；不含密钥） ----------------
+auth:
+  cookie_name: tk_session      # 会话 Cookie 名（HttpOnly + SameSite=Lax）
+  session_ttl_seconds: 604800  # 会话有效期（秒，7 天）
+  cookie_secure: false         # 本地 HTTP 部署默认 false；HTTPS 部署可改 true

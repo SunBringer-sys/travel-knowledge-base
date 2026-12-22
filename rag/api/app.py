@@ -50,6 +50,7 @@ ROUTER_MODULES = (
     ("rag.api.routes_unit", "router"),
     ("rag.api.routes_meta", "router"),
     ("rag.api.routes_qa", "router"),
+    ("rag.api.routes_auth", "router"),   # 管理端登录/登出/当前用户（管理端鉴权扩展）
 )
 
 # 问答 SSE 接口路径：全局校验/兜底异常处理器必须跳过该路径

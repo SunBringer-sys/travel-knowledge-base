@@ -37,6 +37,8 @@ def env(tmp_path):
         "logging.path": str(tmp_path / "logs" / "app.log"),
     })
     app = create_app(settings=settings, static_dir=str(tmp_path / "no_static"), repo=repo)
+    # 管理端登录扩展：创建默认超级管理员账号；用例内以已登录态调用管理端接口
+    repo.create_user("admin", "admin-pass-123", role="super_admin", tenant_id="default")
     yield {"repo": repo, "app": app, "client": TestClient(app)}
     set_biz_repo(None)
     set_object_store(None)
@@ -45,6 +47,14 @@ def env(tmp_path):
         repo.close()
     except Exception:
         pass
+
+
+
+def _login(client, username="admin", password="admin-pass-123"):
+    """管理端登录（测试辅助）：写入 Cookie，后续请求自动携带会话。"""
+    r = client.post("/api/auth/login", json={"username": username, "password": password})
+    assert r.status_code == 200 and r.json()["code"] == 0, r.text
+    return client
 
 
 def _seed(repo, status="待发布", unit_id="unit_0001", chunk_id=None, published_at=None, version="v2"):
@@ -75,6 +85,7 @@ def test_only_waiting_can_publish_only_published_can_unpublish(env):
     _seed(repo, status="已下架", unit_id="unit_off", chunk_id="chk_off",
           published_at="2026-12-20T10:00:00+08:00")
     with client:
+        _login(client)
         # 待发布：可发布；不可下架（3003）
         assert client.post("/api/units/unit_wait/publish").json()["code"] == 0
         assert client.post("/api/units/unit_wait/unpublish").json()["code"] == 3003
@@ -97,6 +108,7 @@ def test_duplicate_publish_blocked_by_active_job_and_retry_after_failure(env):
                      "material_version": "v2", "unit_id": "unit_1", "status": "失败",
                      "error": "Milvus 写入超时"})
     with client:
+        _login(client)
         # unit_1：失败任务不拦截 → 新建一条待执行任务成功
         r = client.post("/api/units/unit_1/publish").json()
         assert r["code"] == 0 and r["data"]["job_id"] != "job_fail"
@@ -120,6 +132,7 @@ def test_submit_job_parameters_are_correct(env):
     _seed(repo, status="已发布", unit_id="unit_unpub", version="v2", chunk_id="chk_u",
           published_at="2026-12-21T10:00:00+08:00")
     with client:
+        _login(client)
         pub = client.post("/api/units/unit_v2/publish").json()["data"]
         unpub = client.post("/api/units/unit_unpub/unpublish").json()["data"]
     pj = repo.get_job(pub["job_id"])
@@ -143,6 +156,7 @@ def test_unpublish_keeps_record_no_physical_delete(env):
     _seed(repo, status="已发布", unit_id="unit_keep", chunk_id="chk_keep",
           published_at="2026-12-21T09:00:00+08:00")
     with client:
+        _login(client)
         r = client.post("/api/units/unit_keep/unpublish").json()
         assert r["code"] == 0
     unit = repo.get_unit("unit_keep")
@@ -152,10 +166,12 @@ def test_unpublish_keeps_record_no_physical_delete(env):
     assert int(unit.get("is_deleted") or 0) == 0
     # 仍可通过详情接口查询（记录保留、可追溯）
     with client:
+        _login(client)
         detail = client.get("/api/units/unit_keep").json()
     assert detail["code"] == 0 and detail["data"]["unit"]["publish_status"] == "已下架"
     # 列表按 已下架 可查到
     with client:
+        _login(client)
         listed = client.get("/api/units", params={"publish_status": "已下架"}).json()["data"]
     assert listed["total"] == 1 and listed["items"][0]["unit_id"] == "unit_keep"
 
@@ -166,6 +182,7 @@ def test_unpublished_cannot_republish_by_design(env):
     _seed(repo, status="已下架", unit_id="unit_off", chunk_id="chk_off",
           published_at="2026-12-20T10:00:00+08:00")
     with client:
+        _login(client)
         r = client.post("/api/units/unit_off/publish")
     assert r.status_code == 409 and r.json()["code"] == 3002
     assert "当前状态不可发布" in r.json()["message"]

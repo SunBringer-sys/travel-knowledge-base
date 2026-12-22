@@ -77,6 +77,10 @@ DEFAULTS = {
     "query.first_token_timeout_ms": 3000,
     "cache.enabled": True,
     "cache.capacity": 512,
+    # ---- 管理端登录（管理端登录 + 两级角色 + 租户隔离扩展；用户端问答仍匿名） ----
+    "auth.cookie_name": "tk_session",          # 会话 Cookie 名（HttpOnly + SameSite=Lax）
+    "auth.session_ttl_seconds": 604800,        # 会话有效期（秒，默认 7 天）
+    "auth.cookie_secure": False,               # 是否要求 HTTPS Cookie（本地 HTTP 默认 False）
     # ---- Worker ----
     "worker.poll_interval_sec": 2,
     "worker.concurrency": 1,

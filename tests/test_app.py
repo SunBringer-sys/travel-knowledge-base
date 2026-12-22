@@ -51,7 +51,8 @@ def repo(tmp_path):
 def _clean_logging_and_routers():
     """每个用例前后清理日志器、临时注入的假路由模块与业务库单例，避免串扰。"""
     saved = {name: sys.modules.get(name) for name in
-             ("rag.api.routes_material", "rag.api.routes_unit", "rag.api.routes_meta", "rag.api.routes_qa")}
+             ("rag.api.routes_material", "rag.api.routes_unit", "rag.api.routes_meta", "rag.api.routes_qa",
+              "rag.api.routes_auth")}
     reset_biz_repo_for_tests()
     yield
     log_mod.reset_logging_for_tests()
@@ -183,7 +184,7 @@ def _fake_router_module(name, routes):
 
 
 def test_four_routers_mounted_when_present(tmp_path):
-    """4 个 router 存在时可被挂载（routes_material/unit/meta/qa）。"""
+    """5 个 router 存在时可被挂载（routes_material/unit/meta/qa/auth：管理端登录扩展新增 auth）。"""
     async def _ok():
         return app_mod.ok_response({"mounted": True})
 
@@ -191,12 +192,15 @@ def test_four_routers_mounted_when_present(tmp_path):
     _fake_router_module("rag.api.routes_unit", [("GET", "/api/__probe/unit", _ok)])
     _fake_router_module("rag.api.routes_meta", [("GET", "/api/__probe/meta", _ok)])
     _fake_router_module("rag.api.routes_qa", [("GET", "/api/__probe/qa", _ok)])
+    _fake_router_module("rag.api.routes_auth", [("GET", "/api/__probe/auth", _ok)])
     app, _ = _make_app(tmp_path)
     assert app.state.mounted_routers == [
         "rag.api.routes_material", "rag.api.routes_unit", "rag.api.routes_meta", "rag.api.routes_qa",
+        "rag.api.routes_auth",
     ]
     with TestClient(app) as client:
-        for path in ("/api/__probe/material", "/api/__probe/unit", "/api/__probe/meta", "/api/__probe/qa"):
+        for path in ("/api/__probe/material", "/api/__probe/unit", "/api/__probe/meta",
+                     "/api/__probe/qa", "/api/__probe/auth"):
             resp = client.get(path)
             assert resp.status_code == 200 and resp.json()["code"] == 0
             assert resp.json()["data"] == {"mounted": True}

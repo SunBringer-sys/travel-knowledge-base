@@ -49,6 +49,8 @@ def env(tmp_path):
         "logging.path": str(tmp_path / "logs" / "app.log"),
     })
     app = create_app(settings=settings, static_dir=str(tmp_path / "static_missing"), repo=repo)
+    # 管理端登录扩展：创建默认超级管理员账号；用例内以已登录态调用管理端接口
+    repo.create_user("admin", "admin-pass-123", role="super_admin", tenant_id="default")
     yield {"repo": repo, "store": store, "app": app, "client": TestClient(app)}
     set_biz_repo(None)
     set_object_store(None)
@@ -57,6 +59,14 @@ def env(tmp_path):
         repo.close()
     except Exception:
         pass
+
+
+
+def _login(client, username="admin", password="admin-pass-123"):
+    """管理端登录（测试辅助）：写入 Cookie，后续请求自动携带会话。"""
+    r = client.post("/api/auth/login", json={"username": username, "password": password})
+    assert r.status_code == 200 and r.json()["code"] == 0, r.text
+    return client
 
 
 def _md(title="上海交通指南", body="浦东机场可乘地铁 2 号线。"):
@@ -68,6 +78,7 @@ def test_version_increments_v1_v2_v3(env):
     """版本递增：首次上传 v1，连续重新上传得到 v2、v3；每次重新上传均为新版本行。"""
     repo, client = env["repo"], env["client"]
     with client:
+        _login(client)
         up = client.post("/api/materials/upload", data={
             "category_code": "transport", "title": "上海交通指南", "description": "说明",
         }, files={"file": ("a.md", _md(), "text/markdown")}).json()["data"]
@@ -90,6 +101,7 @@ def test_reupload_inherits_old_fields_without_editing(env):
     """重新上传沿用旧标题/分类/说明（T6 默认：不允许改名/分类/说明）。"""
     repo, client = env["repo"], env["client"]
     with client:
+        _login(client)
         up = client.post("/api/materials/upload", data={
             "category_code": "food", "title": "成都美食清单", "description": "特色美食与推荐",
         }, files={"file": ("cd.md", _md("成都美食清单"), "text/markdown")}).json()["data"]
@@ -107,6 +119,7 @@ def test_object_keys_include_version_and_old_key_kept(env):
     """对象键含版本：v1 写 v1 路径、v2 写 v2 路径；旧路径对象保留。"""
     repo, store, client = env["repo"], env["store"], env["client"]
     with client:
+        _login(client)
         up = client.post("/api/materials/upload", data={
             "category_code": "attraction", "title": "西湖景点介绍", "description": "",
         }, files={"file": ("westlake.md", _md("西湖景点介绍"), "text/markdown")}).json()["data"]
@@ -129,6 +142,7 @@ def test_submit_parse_job_only_writes_import_job(env):
     """投递 parse 任务只写 ImportJob：资料解析状态保持 待解析，不被接口置为 解析中。"""
     repo, client = env["repo"], env["client"]
     with client:
+        _login(client)
         up = client.post("/api/materials/upload", data={
             "category_code": "hotel", "title": "西湖周边酒店", "description": "",
         }, files={"file": ("hotel.md", _md("西湖周边酒店"), "text/markdown")}).json()["data"]
