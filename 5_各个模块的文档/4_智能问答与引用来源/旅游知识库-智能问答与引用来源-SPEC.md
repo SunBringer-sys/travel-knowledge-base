@@ -450,3 +450,53 @@ data: {"code":5004,"message":"回答生成失败，请稍后重试","trace_id":"
 - [ ] T3 大模型供应商/模型（C3）、T4 Milvus 稀疏/BM25（C4）确认后回写配置与模块 7/8 Spec。
 - [ ] T5 时效口径（C8）、T11 保留期限（C9）确认后更新回答规则与数据生命周期。
 - [ ] T6 停止/重新生成按钮（PRD 5.2.2）、T7 分类限定提问（PRD 5.3.1，默认不支持）、T8 P0/P1 开关、T13 缓存回放、T14 生成失败展示、T15 原文弹层范围、T16 `[n]` 渲染：评审确认后回写本节与相关模块 Spec。
+
+
+---
+
+## 附：用户端优化扩展（同页面多轮对话消息流 + 自然闲聊直答）
+
+> 扩展日期：2026-12-24；不改变知识库问答的检索、引用来源与拒答口径；不改 `qa.html` 现有视觉风格大方向，只做功能必需的消息流交互。
+
+### 一、请求协议扩展：可选 `history`
+
+`POST /api/qa/ask` 请求体新增可选字段：
+
+```json
+{
+  "question": "当前用户消息",
+  "history": [
+    {"role": "user", "content": "上一轮用户消息"},
+    {"role": "assistant", "content": "上一轮助手回复"}
+  ]
+}
+```
+
+- 不传 `history` 时保持原单轮行为（`Query.history = []`），兼容旧前端与既有测试。
+- 校验（`rag/contracts/history.py: normalize_history` + `routes_qa._parse_history`），**不因 history 报错**：
+  - 只接受 `role` 为 `user` / `assistant`（大小写不敏感）；非法 role、非字符串 content、空内容、非 dict 项静默忽略；
+  - 条数最多 12 条（超过只保留最近 12 条）；单条 `content` 最多 2000 字符（超过截断）；
+  - content 中非法控制字符替换为空格；`history` 非列表时按空列表处理。
+- 透传：`Query.history`（`rag/contracts/models.py` 新增可选字段，默认空列表）；当前用户消息仍放 `Query.text`；匿名问答不变。
+- 落库：`QaRecord.query` 与 `TraceEvent.input.query` **不保存完整多轮 history**，只记 `history_count`（Trace 里）；`QaRecord` 仍只保存本次 `question`。
+
+### 二、RoutePlan.strategy=direct 的自然闲聊直答
+
+- 触发：路由（模块 7）判定为闲聊时 `strategy=direct`；知识库问答与超范围问题仍走 `retrieve`/`abstain`，不受影响。
+- `LLMGenerator.answer_directly(q, history=None) -> Answer`：
+  - 调用现有 `llm_gateway.chat` 生成自然回复（**不是固定话术、不是机械模板**），system 人设为 `resources/prompts/chat_direct.md`：旅游知识库的智能助手，可以自然、友好、简短地陪用户聊天；语气自然、不机械、不重复套话；不要编造知识库事实；用户想咨询旅游问题时自然引导提问；不输出引用编号；
+  - messages 顺序：`system` → 规范化后的最近几轮 history（`user`/`assistant`）→ 当前用户消息；
+  - 不检索知识库、不调用 embedding/rerank、不影响知识图谱支路；
+  - 返回 `Answer(text=自然回复, citations=[], abstained=False, trace_id="")`；
+  - **LLM 失败兜底**：调用异常或返回空文本时不抛 5004 卡死用户，返回简短友好兜底话术 `DIRECT_FALLBACK_TEXT`，并记录日志与 `last_direct_meta={fallback: True, error: 异常类型名}`；查询链在 Trace 的 `generate` 事件输出 `fallback=true` 并写 `error`。
+  - 兼容旧签名：仍可只传 `q`（此时取 `q.history`）；编排层用 `_call_answer_directly` 兼容旧桩的 `answer_directly(q)`。
+- 闲聊直答结果口径：`answer.citations=[]`、`abstained=False`、`citations_detail=[]`；不调用 `on_citation`；不写 `MissedQuestion`；前端只展示该条回复正文（不展示引用来源区、不展示提示消息区）；`hit_material=false`。
+
+### 三、页面交互（`rag/static/qa.html`）
+
+- 顶部说明：`可连续对话 ｜ 无需登录 ｜ 回答仅依据已发布资料`。
+- 输入区：[发送]（唯一提交按钮）+ [清空对话]；提示“同一页面内可连续对话（最近 6 轮）；知识库问答仍独立检索并展示引用，闲聊不带引用；刷新页面或点击清空对话即清空”。
+- 消息流：每次提交在 `#chat-stream` 末尾追加一条用户消息气泡 + 一条助手回复块（独立流式正文区、独立引用来源区、独立提示消息区）；不再清空上一轮。
+- 每条助手回复独立处理 SSE（`meta`/`delta`/`citation`/`done`/`error`）：有引用的知识库回答展示该条引用来源与 [查看原文] 弹层；拒答调用页内 `renderAbstainMessage(done, turn)` 只展示该条提示消息区；闲聊直答只展示正文。点击某条回复正文 `[n]` 只滚动到该条回复的引用卡片。
+- 内存 history：`chatHistory` 数组只存在页面内存（最近 6 轮，最多 12 条）；每次请求 `body = {question, history: snapshotHistory()}`；`done` 后追加本轮 user/assistant；`error` 的一轮不写入 history；刷新页面或点击 [清空对话] 后清空；**不写 `localStorage`/`sessionStorage`**，不做服务端会话表。
+- 仍不提供停止/重新生成按钮（T6 不变）。

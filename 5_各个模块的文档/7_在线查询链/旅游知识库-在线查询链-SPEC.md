@@ -478,3 +478,33 @@ routes_qa: 发送 done（带 persisted、abstained、message）→ 结束流；e
 - **失败隔离**：图库/回查异常只丢弃图谱段并写 `TraceEvent(step="graph", error=异常类型名)`，正常回答不受影响。
 - **缓存**：查询结果缓存键的 `model_version` 段拼接 `kg=0/kg=1`，启用/关闭图谱的缓存互不串用。
 - **不新增**：`ScoredChunk.source` 仍只用 `dense`/`sparse`/`fused`（图谱证据不经 ScoredChunk 流转，只是 ContextBlock 的来源标记）。
+
+
+---
+
+## 附：用户端优化扩展（direct 自然闲聊路由与 history 传递）
+
+> 扩展日期：2026-12-24；不改变 dense/sparse 召回、RRF k=60、Reranker、拒答阈值、ContextBuilder 与第③步图谱支路逻辑（graph 仍只在 retrieve 分支执行）。
+
+### 一、Router（`rag/components/router.py`）扩展 direct 判定（规则优先）
+
+1. `abstain_keywords` / 显式 `strategy=retrieve|abstain` 优先级不变；显式 `strategy=direct|clarify` 仍回退 `retrieve`（兼容既有测试）。
+2. 保护知识库问答（先判断保护，再判断闲聊）：
+   - 带旅游知识诉求的问题（交通/景点/景区/线路/路线/行程/美食/小吃/酒店/住宿/怎么去/怎么玩/住哪/吃什么/门票/开放时间/地铁/机场/高铁 以及演示资料中的城市、地标名等），即使前面带“你好”，一律 `retrieve`；
+   - 明显超范围的知识/任务类问题（写代码、编程、翻译、医疗诊断/吃药、法律、合同、股票/基金/理财、实时新闻、作业/解方程/作文等）一律 `retrieve`，仍走原检索/拒答，不进 direct。
+3. 闲聊 direct 规则（规则词表 + 正则整句匹配）：
+   - 问候（你好/您好/嗨/hi/hello/早上好/在吗/晚安等）、感谢（谢谢/感谢/多谢/thanks 等）、身份询问（你是谁/你能做什么/你是机器人吗 等）、告别（再见/拜拜/晚安 等）；
+   - 情绪倾诉（我好累/难过/不开心/好烦/焦虑/压力大/失眠/失恋/加班 等）、寒暄日常（在干嘛/吃了吗/今天怎么样/好无聊 等）、讲笑话（讲个笑话/来个段子 等）、安慰鼓励（安慰我/鼓励我/夸夸我/加油打气 等）、陪聊请求（陪我聊/陪我说说话/闲聊一下 等）；
+   - 简短附和/追问（哈哈/嗯嗯/哦哦/好的/真的吗/然后呢/继续/再来一个/为什么 等）。
+4. 多轮延续：结合 `Query.history`（经 `normalize_history`），若最近一条 user 消息本身是闲聊且其后存在 assistant 回复，当前简短追问/附和（≤ 24 字、无旅游诉求、非超范围）继续 `direct`。
+5. 规则无法判断的非旅游短句（≤ 20 字）：用现有 `llm_gateway.chat` 按 `resources/prompts/router.md` 做轻量意图判断（要求只输出 `direct` 或 `retrieve`，只认输出中首个英文词）；结果按文本缓存；LLM 失败/未配置模型/输出非法时回退 `retrieve`，**不阻塞问答**。规则已命中或带旅游诉求/超范围的问题不调用 LLM。
+6. `RuleRouter(strategy=..., abstain_keywords=..., settings=..., gateway=...)` 构造参数保持兼容（新增可选 `gateway`）。
+
+### 二、history 传递与 direct 分支（`rag/orchestration/query_pipeline.py`、`rag/contracts/models.py`）
+
+- `Query` 新增可选字段 `history: list[dict[str, str]] = []`（`[{"role": "user"|"assistant", "content": "..."}]`）；`routes_qa` 解析请求体可选 `history` 后放入 `Query`。
+- `_short_circuit_direct` 传入 `history`（`generator.answer_directly(query, history)`，兼容旧签名），生成器内部用 LLM 结合最近几轮上下文生成自然回复（LLM 失败返回兜底话术，不报 5004）。
+- Trace：`strategy=direct` 只记 `rewrite` / `route` / `generate` 3 步（不做假事件）；`generate` 的 input 含 `direct=true`、`history_count`，output 含 `fallback`；LLM 失败兜底时 `generate.error` 记异常类型名。
+- 不进入 dense/sparse、Fuser、RRF、Reranker、ContextBuilder；不写 `MissedQuestion`（`write_missed=False`）；`citations=[]`、`citations_detail=[]`、不回调 `on_citation`、`abstained=False`（兼容旧桩自报 `abstained=True` 时按拒答展示但仍不写 MissedQuestion）；`hit_material=False`。
+- 缓存：带 `history` 的请求不读不写查询结果缓存；direct 分支不写缓存，缓存回放防御性地跳过 `strategy=direct` 快照。
+- `QaRecord` / `TraceEvent.input.query` 不含完整多轮 history（只记 `history_count`）；`retrieve`/`abstain` 分支逻辑不因 `history` 字段改变。

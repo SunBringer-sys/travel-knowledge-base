@@ -29,6 +29,15 @@ logger = get_logger("generator")
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # 生成提示词模板路径（resources/prompts/generator.md，五段固定结构）
 _PROMPT_PATH = os.path.join(_PROJECT_ROOT, "resources", "prompts", "generator.md")
+# 自然闲聊直答提示词模板路径（resources/prompts/chat_direct.md，system 人设）
+_CHAT_PROMPT_PATH = os.path.join(_PROJECT_ROOT, "resources", "prompts", "chat_direct.md")
+# 闲聊直答兜底话术（LLM 调用失败时返回，避免 5004 卡死用户；不写死为唯一回复，仅供降级）
+DIRECT_FALLBACK_TEXT = "我这边刚刚有点走神，没接上话～你可以再跟我说说，或者直接问我交通、景点、线路、美食、酒店方面的问题。"
+# 闲聊直答兜底 system 提示词（模板文件缺失时使用）
+_DEFAULT_CHAT_PROMPT = (
+    "你是「旅游知识库」的智能助手，可以自然、友好、简短地陪用户聊天。"
+    "语气自然、不机械、不重复套话；不编造知识库事实；用户想咨询旅游问题时自然引导提问；不输出引用编号。"
+)
 
 # ---------------------------------------------------------------------------
 # 拒答提示文案与 done.message 结构（模块 5 规则；默认模板，T6/T7/T9 默认口径（待确认））
@@ -83,6 +92,20 @@ def _load_template() -> str:
     except Exception:
         pass
     return _DEFAULT_TEMPLATE
+
+
+def _load_chat_prompt() -> str:
+    """读取自然闲聊直答 system 人设提示词（resources/prompts/chat_direct.md）；失败返回内置兜底。"""
+    try:
+        with open(_CHAT_PROMPT_PATH, "r", encoding="utf-8") as fh:
+            content = fh.read()
+        lines = [ln for ln in content.splitlines() if not ln.startswith("# ")]
+        text = "\n".join(lines).strip()
+        if text:
+            return text
+    except Exception:
+        pass
+    return _DEFAULT_CHAT_PROMPT
 
 
 def build_abstain_message(message_type: str = "资料不足", text: Optional[str] = None) -> dict:
@@ -199,14 +222,40 @@ class LLMGenerator:
         self._check_citation_consistency(text, context_blocks)
         return Answer(text=text, citations=citations, abstained=False, trace_id="")
 
-    def answer_directly(self, q: Query) -> Answer:
-        """直答（RoutePlan.strategy=direct）→ Answer；本期默认不启用（T10）。"""
+    def answer_directly(self, q: Query, history: Optional[list] = None) -> Answer:
+        """自然闲聊直答（RoutePlan.strategy=direct）→ Answer。
+
+        实现（用户端优化扩展）：
+          - 调用 llm_gateway.chat（非固定话术），system 为 resources/prompts/chat_direct.md 人设；
+          - messages 按顺序放入最近几轮 history（规范化 user/assistant） + 当前用户消息；
+          - 不检索知识库、不调用 embedding/rerank、不改知识图谱支路；
+          - LLM 失败（异常/返回空）不抛 5004：返回简短友好兜底话术并记日志与 Trace（output.fallback=true）；
+          - 返回 Answer(text=自然回复, citations=[], abstained=False, trace_id="")。
+
+        参数：
+            q: 当前查询（取 text 作为当前用户消息）
+            history: 最近几轮对话（[{"role": "user"|"assistant", "content": "..."}]，可缺省）
+        """
+        from rag.contracts.history import normalize_history
+
         question = str(getattr(q, "text", "") or "")
-        messages = [
-            {"role": "system", "content": "你是旅游知识库的问答助手。请直接回答用户问题。"},
-            {"role": "user", "content": question},
-        ]
-        text = str(self._get_gateway().chat(messages) or "")
+        clean_history = normalize_history(history if history is not None else getattr(q, "history", None) or [])
+        # 只把最近几轮历史（最多 12 条）拼进 messages，避免上下文无限膨胀
+        messages: list[dict] = [{"role": "system", "content": _load_chat_prompt()}]
+        for item in clean_history:
+            messages.append({"role": item["role"], "content": item["content"]})
+        messages.append({"role": "user", "content": question})
+        self.last_direct_meta = {"fallback": False, "error": None, "history_count": len(clean_history)}
+        try:
+            text = str(self._get_gateway().chat(messages) or "").strip()
+            if not text:
+                raise RuntimeError("empty direct reply")
+        except Exception as exc:
+            # LLM 调用失败：返回兜底话术，不向上抛错（避免 direct 分支走 5004 error 卡死用户）
+            logger.warning("闲聊直答调用模型失败，返回兜底话术：%s" % type(exc).__name__)
+            self.last_direct_meta = {"fallback": True, "error": type(exc).__name__,
+                                     "history_count": len(clean_history)}
+            return Answer(text=DIRECT_FALLBACK_TEXT, citations=[], abstained=False, trace_id="")
         return Answer(text=text, citations=[], abstained=False, trace_id="")
 
     def _check_citation_consistency(self, text: str, blocks: list[ContextBlock]) -> dict:
