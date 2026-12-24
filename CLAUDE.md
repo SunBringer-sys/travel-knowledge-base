@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 **旅游知识库**：面向旅游领域的知识库系统，分管理端和用户端。
 
 - 管理端：旅游资料上传/列表/详情、资料解析、知识单元查看/发布/下架。
-- 用户端：网页单轮问答（无需登录），基于已发布资料作答并展示引用来源；资料不足时拒答。
+- 用户端：网页问答（无需登录），知识库问答仍单轮独立、基于已发布资料作答并展示引用来源、资料不足时拒答；同页面内支持自然多轮闲聊（不持久化会话历史、刷新即清空）。
 - 行业范围：交通、景点、线路、美食、酒店五类资料（固定分类，无子分类）。
 - 提交目录名：`1组_鲍晓斌_知识库_旅游`（交付时含代码文件，不带依赖，附测试截图）。
 
@@ -103,7 +103,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### 6. 其他已拍板范围
 
-- 用户端不做注册登录，游客直接单轮问答；不做会话历史、多轮对话。
+- 用户端不做注册登录，游客直接问答；**知识库检索问答仍单轮独立**（每次独立检索、引用、拒答，不结合历史改变检索/引用/拒答口径）；**用户端支持同页面内自然多轮闲聊**（`RoutePlan.strategy=direct`，由 `llm_gateway` 结合 `Query.history` 最近 6 轮/最多 12 条消息生成自然回复，`resources/prompts/chat_direct.md` 人设，不是固定话术；LLM 失败返回兜底话术不报 5004）。闲聊不检索、不展示引用、不写 MissedQuestion；chatHistory 只在页面内存，不写 localStorage/sessionStorage、不做服务端会话表、不做登录，刷新页面或点击清空对话即清空。`POST /api/qa/ask` 可选 `history`（最多 12 条、单条 ≤ 2000 字，非法项忽略/截断，不因 history 报错；不传时保持原单轮行为）。带“你好”的旅游问题与写代码/翻译/医疗/法律/股票/实时新闻/作业等超范围问题仍走 retrieve/拒答，不进 direct。
 - 管理端只保留资料上传/列表/详情、知识单元查看/发布/下架；不做资料删除/替换/编辑，不做知识单元新增/编辑/删除。
 - 管理端鉴权（后续扩展已落地）：管理端登录 + 两级角色（`super_admin` / `admin`）+ 租户隔离（`tenant_id`），所有管理端接口（`/api/materials*`、`/api/units*`）需登录（未登录 401）；账号由 `python -m rag.main create-user` 创建；用户端问答仍匿名（`/api/qa/ask` 公开可用）；会话用 SQLite `user_session` 表 + HttpOnly `SameSite=Lax` 的 `tk_session` Cookie，token 只存 sha256 摘要；**不做完整 RBAC 菜单权限、不做自助注册、不做发布审核流、不做用户管理页面**。
 - 不做操作记录、系统配置、未命中问题管理页、问答记录页、发布审核流、多语言、图片解析、模型微调、运营统计看板。
@@ -134,6 +134,7 @@ PRD 9.2（#8 切分粒度、#12 拒答口径、#14 引用展示等）与概要�
 - 第 4 步 低保真原型图（7 页 .pen + 线框图）及评审修正：已完成。
 - 扩展 · 管理端登录与数据隔离：已完成（模块 10 文档 `5_各个模块的文档/10_管理端登录与数据隔离/`）。
 - 扩展 · 知识图谱支路（Neo4j，默认关闭）：已完成（`5_各个模块的文档/10_知识图谱支路/`、`rag/infra/graph_store.py`、`rag/orchestration/kg_pipeline.py`、`resources/prompts/kg_extract.md`）。
+- 扩展 · 用户端跨类提问文案与自然多轮闲聊：已完成（`rag/static/index.html`、`rag/static/qa.html`、`rag/components/router.py`、`rag/components/generator.py`、`rag/orchestration/query_pipeline.py`、`rag/api/routes_qa.py`、`rag/contracts/history.py`、`resources/prompts/router.md`、`resources/prompts/chat_direct.md`、`tests/test_ux_direct.py`；PRD 与模块 3/4/5/7 SPEC 已补“用户端优化扩展”附节）。
 
 ## 常用命令（原型生成与检查）
 

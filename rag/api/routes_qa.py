@@ -45,6 +45,11 @@ from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
 
 from rag.api.app import error_response
+from rag.contracts.history import (
+    HISTORY_MAX_CONTENT_LENGTH,
+    HISTORY_MAX_ITEMS,
+    normalize_history,
+)
 from rag.contracts.models import Query
 from rag.infra import cache as cache_mod
 from rag.infra.config import get_settings
@@ -123,6 +128,29 @@ def _safe_list(value: Any) -> list:
     if isinstance(value, (list, tuple)):
         return list(value)
     return []
+
+
+def _parse_history(raw_history: Any) -> list:
+    """解析并规范化请求体中的可选 history 字段（不因 history 报错，非法项静默忽略/截断）。
+
+    规则：
+      - 只接受 [{"role": "user"|"assistant", "content": "..."}]；
+      - 非法结构/非法 role/非字符串 content/空内容忽略；
+      - 单条 content 最多 2000 字符（截断），最多保留最近 12 条；
+      - content 中的非法控制字符替换为空格（不因此拒绝整个请求）。
+    返回：list[{"role": ..., "content": ...}]
+    """
+    if raw_history is None:
+        return []
+    normalized = normalize_history(raw_history, max_items=HISTORY_MAX_ITEMS,
+                                   max_content=HISTORY_MAX_CONTENT_LENGTH)
+    cleaned: list = []
+    for item in normalized:
+        text = "".join(" " if _has_illegal_control_char(ch) else ch for ch in item["content"])
+        text = text.strip()
+        if text:
+            cleaned.append({"role": item["role"], "content": text})
+    return cleaned
 
 
 # ===========================================================================
@@ -361,6 +389,8 @@ async def ask_question(request: Request):
 
     # category_code 按 SPEC T7 默认不支持：传了也忽略（不参与过滤、不报错）
     _ = payload.get("category_code")
+    # history（用户端优化扩展，可选）：不传时保持原单轮行为；非法项忽略/截断，不因 history 报错
+    history = _parse_history(payload.get("history"))
 
     # ---------------- 2) 限流：按客户端 IP + 接口（默认 5 次/分钟） ----------------
     client_host = getattr(getattr(request, "client", None), "host", None) or "unknown"
@@ -389,9 +419,11 @@ async def ask_question(request: Request):
         session_id=str(uuid.uuid4()),
         user_id="anonymous",
         acl=query_acl,
+        history=history,
     )
     asked_at = _now_iso()   # 本次提问时间（ISO 8601 +08:00；仅记录日志，落库时间由查询链记录）
-    logger.info("问答请求进入：trace_id=%s record_id=%s asked_at=%s" % (trace_id, record_id, asked_at))
+    logger.info("问答请求进入：trace_id=%s record_id=%s asked_at=%s history_count=%s" % (
+        trace_id, record_id, asked_at, len(history)))
 
     # ---------------- 4) 返回 SSE 流 ----------------
     stream = _event_stream(request=request, query=query, record_id=record_id, trace_id=trace_id)

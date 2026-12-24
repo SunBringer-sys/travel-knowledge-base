@@ -119,14 +119,17 @@ class VectorRecord:
 class Query:
     """Query 查询（数据实体 6.5）：一次用户提问的查询对象（内嵌于 QaRecord.query）。
 
-    本期无登录、单轮问答：session_id = 本次请求 UUID、user_id = "anonymous"、
-    acl 默认 ["public"]（总纲 D1/D3）。
+    本期无登录、单轮知识库问答：session_id = 本次请求 UUID、user_id = "anonymous"、
+    acl 默认 ["public"]（总纲 D1/D3）；history 为页面内存传入的最近几轮对话
+    （[{"role": "user"|"assistant", "content": "..."}]，默认空列表，仅用于闲聊直答上下文，
+    不写入 QaRecord）。
     """
 
     text: str
     session_id: str = ""
     user_id: str = "anonymous"
     acl: list[str] = field(default_factory=lambda: ["public"])
+    history: list[dict[str, str]] = field(default_factory=list)
 
 
 @dataclass

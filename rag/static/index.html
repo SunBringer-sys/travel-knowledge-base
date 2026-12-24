@@ -138,23 +138,23 @@
 </style>
 </head>
 <body>
-  <!-- 顶部导航：左产品名，右说明（单轮问答 ｜ 无需登录 ｜ 依据已发布资料作答并展示引用来源） -->
+  <!-- 顶部导航：左产品名，右说明（可连续对话 ｜ 无需登录 ｜ 依据已发布资料作答并展示引用来源） -->
   <header class="topbar">
     <div class="brand">旅游知识库</div>
-    <div class="tagline">单轮问答 ｜ 无需登录 ｜ 依据已发布资料作答并展示引用来源</div>
+    <div class="tagline">可连续对话 ｜ 无需登录 ｜ 依据已发布资料作答并展示引用来源</div>
   </header>
 
   <main class="container">
     <!-- 提问入口区 -->
     <section class="panel hero" aria-label="提问入口区">
       <h1>向旅游知识库提问</h1>
-      <p class="desc">覆盖交通、景点、线路、美食、酒店五类已发布旅游资料；回答会展示引用来源，资料不足会明确提示。</p>
+      <p class="desc">覆盖交通、景点、线路、美食、酒店五类已发布旅游资料；可以直接跨类别、多跳提问，把交通、景点、线路、美食、酒店串起来问；回答会展示引用来源，资料不足会明确提示。</p>
       <div class="ask-row">
         <input id="question-input" type="text" maxlength="1000" autocomplete="off"
-               placeholder="请输入你的旅游问题，例如：浦东机场怎么去外滩？" aria-label="问题输入框">
+               placeholder="请输入你的旅游问题，例如：从浦东机场到外滩怎么走，沿线有什么美食？" aria-label="问题输入框">
         <button id="submit-btn" class="btn-primary" type="button">提交问题</button>
       </div>
-      <p class="hint">每次提问为独立的单轮问答，不保留历史会话；无需注册登录。</p>
+      <p class="hint">知识库问答每次独立检索作答；进入问答页后可在同一页面内自然连续闲聊，刷新页面或点击清空对话即清空，不保存历史会话；无需注册登录。</p>
       <!-- 校验提示（空问题/超长），默认隐藏 -->
       <p id="error-msg" class="error-msg" role="alert" style="display: none;"></p>
     </section>
@@ -167,7 +167,7 @@
 
     <!-- 示例问题区：前端静态配置，分两行 3+2；空数组时不渲染本区 -->
     <section class="panel" id="examples-section" aria-label="示例问题区">
-      <h2 class="section-title">示例问题 <span class="sub">前端静态配置；点击示例问题可填入输入框并提交。</span></h2>
+      <h2 class="section-title">示例问题 <span class="sub">前端静态配置；含跨类别多跳问题；点击示例问题可填入输入框并提交。</span></h2>
       <div id="examples-rows"></div>
     </section>
 
@@ -195,12 +195,13 @@
   // 示例问题（前端静态配置，SPEC T3 / 总纲 D7）
   // 维护约定：示例问题与已发布资料同步维护——已发布资料变化后由管理员修改本常量，
   // 保证示例问题与当前已发布知识内容相符（PRD 5.2.1 业务规则）。
+  // 用户端优化扩展：5 条示例含 3 条跨类别多跳问题，均能由 演示资料/ 下 5 篇已发布资料回答或组合回答。
   var EXAMPLE_QUESTIONS = [
-    "浦东机场到市区有哪些交通方式？",
-    "西湖的开放时间和游玩看点是什么？",
-    "成都三日游线路怎么安排？",
-    "成都有哪些特色美食？",
-    "西湖周边酒店怎么选？"
+    "从浦东机场到外滩怎么走？沿途或者附近有什么美食推荐？",
+    "去杭州西湖玩两天，住在湖滨商圈的话怎么安排景点和交通？",
+    "成都三日游想去都江堰、青城山和大熊猫基地，怎么串线路、怎么坐车？",
+    "上海迪士尼和豫园分别坐哪条地铁线能到？",
+    "成都第一天逛宽窄巷子和锦里，晚上想找地方吃成都小吃，去哪片街区合适？"
   ];
 
   // 本地兜底五类（接口失败/不足 5 条时补齐展示；与预置数据口径一致，SPEC T2）

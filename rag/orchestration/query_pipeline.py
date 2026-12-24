@@ -110,6 +110,19 @@ def _error_payload(code: int, message: Optional[str] = None) -> dict:
     return {"code": int(code), "message": str(message or ERROR_MESSAGES.get(code, "服务异常，请稍后重试"))}
 
 
+def _query_for_trace(query: Query) -> dict:
+    """Trace 里记录的 Query 摘要：不含完整多轮 history，只保留条数 history_count。
+
+    约定：history 仅用于当次请求的闲聊直答，不落 QaRecord、不在 Trace 中无限展开。
+    """
+    data = _to_jsonable(query)
+    if isinstance(data, dict):
+        history = data.pop("history", None)
+        if history is not None:
+            data["history_count"] = len(history) if isinstance(history, list) else 0
+    return data
+
+
 # ===========================================================================
 # QueryResult 查询结果（字段与模块 4 v1.3 done 事件对齐）
 # ===========================================================================
@@ -582,18 +595,26 @@ def ask(query: Query, callbacks: Any = None, *, record_id: str = "", trace_id: s
     trace = create_trace(trace_id, getattr(query, "text", ""))
     started_all = start_timer()
     # 查询结果缓存：入口先算资料版本快照与缓存键（命中直接回放）
+    # 说明（用户端优化扩展）：带 history 的请求不命中/不写缓存，避免多轮闲聊上下文串用单轮缓存快照
     cache_key: Optional[str] = None
+    has_history = bool(getattr(query, "history", None))
     version_snap = _version_snapshot(repo)
     if version_snap is not None:
         try:
             cache_key = _cache_key(query, version_snap, settings)
         except Exception:
             cache_key = None
+    if has_history:
+        cache_key = None
 
     try:
         # ---------------- 缓存命中：直接回放（不执行 route/召回/生成） ----------------
         if cache_key:
             hit = _cache_get(cache_key)
+            if hit is not None:
+                # 防御：缓存快照为直答（strategy=direct）时不回放，按正常流程重新走闲聊直答
+                if str(hit.get("strategy") or "") == STRATEGY_DIRECT:
+                    hit = None
             if hit is not None:
                 result = _replay_cache(
                     snapshot=hit, query=query, callbacks=callbacks,
@@ -619,7 +640,7 @@ def ask(query: Query, callbacks: Any = None, *, record_id: str = "", trace_id: s
             subs = [SubQuery(text=str(getattr(query, "text", "") or ""), filters={}, origin=ORIGIN_ORIGINAL)]
         add_event(
             trace, "rewrite",
-            input={"query": _to_jsonable(query)},
+            input={"query": _query_for_trace(query)},
             output={"subs": _to_jsonable(subs)},
             elapsed_ms=elapsed_ms(t0), error=rewrite_error,
         )
@@ -645,7 +666,7 @@ def ask(query: Query, callbacks: Any = None, *, record_id: str = "", trace_id: s
         lanes = [str(x) for x in (plan.lanes or list(DEFAULT_LANES))]
         add_event(
             trace, "route",
-            input={"query": _to_jsonable(query), "subs": _to_jsonable(subs)},
+            input={"query": _query_for_trace(query), "subs": _to_jsonable(subs)},
             output={"route_plan": _to_jsonable(plan)},
             elapsed_ms=elapsed_ms(t0), error=route_error,
         )
@@ -663,12 +684,13 @@ def ask(query: Query, callbacks: Any = None, *, record_id: str = "", trace_id: s
                 started_all=started_all, cache_key=cache_key,
             )
 
-        # ---------------- 短路分支：strategy=direct（直答；本期默认不启用） ----------------
+        # ---------------- 短路分支：strategy=direct（自然闲聊直答；结合 history，由 LLM 生成） ----------------
+        # 不进 dense/sparse、Fuser、Reranker、ContextBuilder；不写 MissedQuestion；不写查询结果缓存
         if strategy == STRATEGY_DIRECT:
             return _short_circuit_direct(
                 query=query, callbacks=callbacks, record_id=record_id, trace_id=trace_id,
                 trace=trace, strategy=strategy, lanes=lanes, asked_at=asked_at,
-                started_all=started_all, cache_key=cache_key,
+                started_all=started_all, cache_key=None,
             )
 
         # ---------------- 第 3 步：并发召回 dense / sparse ----------------
@@ -819,7 +841,7 @@ def ask(query: Query, callbacks: Any = None, *, record_id: str = "", trace_id: s
                 gen_code = CODE_MODEL_GENERATE_FAILED
             gen_error = type(exc).__name__
             logger.error("生成失败：trace_id=%s code=%s（%s）" % (trace_id, gen_code, gen_error))
-            add_event(trace, "generate", input={"query": _to_jsonable(query), "blocks": len(blocks)},
+            add_event(trace, "generate", input={"query": _query_for_trace(query), "blocks": len(blocks)},
                       output={"error": True, "abstained": True}, elapsed_ms=elapsed_ms(t0), error=gen_error)
             return _error_finish(
                 query=query, callbacks=callbacks, record_id=record_id, trace_id=trace_id,
@@ -832,7 +854,7 @@ def ask(query: Query, callbacks: Any = None, *, record_id: str = "", trace_id: s
         consistency = _citation_consistency(answer.text, blocks)
         add_event(
             trace, "generate",
-            input={"query": _to_jsonable(query), "blocks": _to_jsonable(blocks)},
+            input={"query": _query_for_trace(query), "blocks": _to_jsonable(blocks)},
             output={
                 "answer": _to_jsonable(answer),
                 "consistency": consistency,
@@ -1111,7 +1133,7 @@ def _short_circuit_abstain(*, query: Query, callbacks: Any, record_id: str, trac
     answer = Answer(text=message["text"], citations=[], abstained=True, trace_id=str(trace_id or ""))
     add_event(
         trace, "generate",
-        input={"query": _to_jsonable(query), "blocks": 0, "short_circuit": "abstain"},
+        input={"query": _query_for_trace(query), "blocks": 0, "short_circuit": "abstain"},
         output={"answer": _to_jsonable(answer), "message": message},
         elapsed_ms=elapsed_ms(t0), error=None,
     )
@@ -1128,25 +1150,56 @@ def _short_circuit_abstain(*, query: Query, callbacks: Any, record_id: str, trac
     return result
 
 
+def _call_answer_directly(generator: Any, query: Query, history: list) -> Answer:
+    """调用生成器的 answer_directly：兼容旧签名 answer_directly(q) 与新签名 answer_directly(q, history)。"""
+    try:
+        import inspect
+
+        params = list(inspect.signature(generator.answer_directly).parameters.values())
+        accepts_history = len(params) >= 2 or any(p.kind == inspect.Parameter.VAR_POSITIONAL for p in params)
+    except Exception:
+        accepts_history = False
+    if accepts_history:
+        return generator.answer_directly(query, history)
+    return generator.answer_directly(query)
+
+
 def _short_circuit_direct(*, query: Query, callbacks: Any, record_id: str, trace_id: str,
                           trace: Trace, strategy: str, lanes: list, asked_at: str,
                           started_all: float, cache_key: Optional[str]) -> QueryResult:
-    """strategy=direct 短路直答（本期默认不启用 T10）：Trace 只记 rewrite/route/generate 3 步。"""
+    """strategy=direct 短路直答（自然闲聊）：Trace 只记 rewrite/route/generate 3 步。
+
+    - 把 Query.history（规范化后最近几轮）传给 generator.answer_directly；
+      生成器内部用 llm_gateway 生成自然回复，LLM 失败由生成器返回兜底话术（不抛 5004）；
+    - 不召回、不重排、不调用 ContextBuilder（不进入 dense/sparse/Fuser/Reranker/graph）；
+    - 不写 MissedQuestion（write_missed=False）；citations=[]；abstained=False；
+    - 正常输出 Answer（人工兜底也正常输出，不返回 error）；仅在非 LLM 的未预期异常时走 5004 兜底。
+    """
+    from rag.contracts.history import normalize_history
+
     t0 = start_timer()
+    history = normalize_history(getattr(query, "history", None) or [])
     try:
         generator = registry.get_component("generator")
-        answer = generator.answer_directly(query)
+        answer = _call_answer_directly(generator, query, history)
         if answer is None:
             raise RuntimeError("generator returned None")
+        raw_text = str(answer.text or "")
+        # 生成器返回的 Answer：citations 恒为空（直答不引用知识库）；
+        # 正常闲聊 LLMGenerator 恒返回 abstained=False；仅兼容旧桩返回 abstained=True 时保留其值
         answer = Answer(
-            text=str(answer.text or ""),
+            text=raw_text,
             citations=[],
-            abstained=bool(answer.abstained),
+            abstained=bool(getattr(answer, "abstained", False)),
             trace_id=str(trace_id or ""),
         )
+        meta = getattr(generator, "last_direct_meta", None)
+        fallback_used = bool(isinstance(meta, dict) and meta.get("fallback"))
+        # LLM 调用失败时生成器返回兜底话术：记日志并把失败类型写入 TraceEvent(generate).error
+        gen_error = (meta.get("error") if fallback_used and isinstance(meta, dict) else None)
     except Exception as exc:
         logger.error("直答生成失败：trace_id=%s（%s）" % (trace_id, type(exc).__name__))
-        add_event(trace, "generate", input={"query": _to_jsonable(query), "direct": True},
+        add_event(trace, "generate", input={"query": _query_for_trace(query), "direct": True},
                   output={"error": True}, elapsed_ms=elapsed_ms(t0), error=type(exc).__name__)
         return _error_finish(
             query=query, callbacks=callbacks, record_id=record_id, trace_id=trace_id,
@@ -1154,31 +1207,34 @@ def _short_circuit_direct(*, query: Query, callbacks: Any, record_id: str, trace
             error_code=CODE_MODEL_GENERATE_FAILED, error_message=None,
             asked_at=asked_at, lanes=lanes, timing_ms=elapsed_ms(started_all),
         )
-    add_event(trace, "generate", input={"query": _to_jsonable(query), "direct": True},
-              output={"answer": _to_jsonable(answer)}, elapsed_ms=elapsed_ms(t0), error=None)
+    add_event(trace, "generate", input={"query": _query_for_trace(query), "direct": True,
+                                        "history_count": len(history)},
+              output={"answer": _to_jsonable(answer), "fallback": fallback_used},
+              elapsed_ms=elapsed_ms(t0), error=gen_error)
     if answer.text:
         _emit(callbacks, "on_delta", answer.text)
     if answer.abstained:
+        # 兼容旧直答桩：生成器自报 abstained 时按拒答展示，但闲聊直答不写 MissedQuestion
         message = build_abstain_message("资料不足")
         answer.citations = []
         answer.text = answer.text or message["text"]
-        result = _finish_and_persist(
+        return _finish_and_persist(
             query=query, callbacks=callbacks, record_id=record_id, trace_id=trace_id,
             trace=trace, answer=answer, abstained=True, hit_material=False,
             citations_detail=[], message=message, strategy=strategy, cached=False,
-            error=None, asked_at=asked_at, write_missed=True, category_code=None,
+            error=None, asked_at=asked_at, write_missed=False, category_code=None,
             emit_citation=False, lanes=lanes, cache_key=cache_key,
             timing_ms=elapsed_ms(started_all),   # 直答拒答分支计入耗时统计
         )
-    else:
-        result = _finish_and_persist(
-            query=query, callbacks=callbacks, record_id=record_id, trace_id=trace_id,
-            trace=trace, answer=answer, abstained=False, hit_material=False,
-            citations_detail=[], message=None, strategy=strategy, cached=False,
-            error=None, asked_at=asked_at, write_missed=False, category_code=None,
-            emit_citation=False, lanes=lanes, cache_key=cache_key,
-            timing_ms=elapsed_ms(started_all),   # 直答正常分支计入耗时统计
-        )
+    # 闲聊直答：不写 MissedQuestion、不回调 on_citation、不写缓存（citations=[]）
+    result = _finish_and_persist(
+        query=query, callbacks=callbacks, record_id=record_id, trace_id=trace_id,
+        trace=trace, answer=answer, abstained=False, hit_material=False,
+        citations_detail=[], message=None, strategy=strategy, cached=False,
+        error=None, asked_at=asked_at, write_missed=False, category_code=None,
+        emit_citation=False, lanes=lanes, cache_key=cache_key,
+        timing_ms=elapsed_ms(started_all),   # 直答分支计入耗时统计
+    )
     return result
 
 
@@ -1193,7 +1249,7 @@ def _abstain_finish(*, query: Query, callbacks: Any, record_id: str, trace_id: s
     answer = Answer(text=message["text"], citations=[], abstained=True, trace_id=str(trace_id or ""))
     add_event(
         trace, "generate",
-        input={"query": _to_jsonable(query), "blocks": len(blocks or []), "abstain_reason": reason},
+        input={"query": _query_for_trace(query), "blocks": len(blocks or []), "abstain_reason": reason},
         output={
             "answer": _to_jsonable(answer),
             "message": message,

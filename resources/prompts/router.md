@@ -1,13 +1,14 @@
 # 路由提示词模板（router）
-# 版本：v1（默认口径（待确认），见模块 7 SPEC T5 / T10 / T12）
-# 占位符约定：{question} = 用户原始问题文本
-# 使用方：rag/components/router.py（本期 P0 为规则路由，默认 retrieve + D12 参数；
-#         仅保留本模板供 P1 用模型辅助路由决策时接入，默认不调用模型）。
-# 输出约定：strategy 仅取 retrieve / abstain / direct / clarify（本期只用 retrieve / abstain）。
+# 版本：v2（用户端优化扩展：规则无法判断的非旅游短句做轻量意图判断）
+# 占位符约定：{question} = 用户短句文本
+# 使用方：rag/components/router.py 的 _llm_intent（仅规则无法判断且长度 ≤ 20 的非旅游短句调用；
+#         默认规则优先，绝大多数问题不调用模型）。
+# 输出约定：只输出一个英文词 direct 或 retrieve，不要输出解释或其他内容。
+#   direct   = 日常闲聊/寒暄/情绪表达/附和追问（不需要检索知识库）
+#   retrieve = 需要检索知识库的问题，或不确定的任何情况
 
-你是旅游知识库的路由助手。请根据用户问题判断：
-- 需要检索知识库作答：strategy=retrieve；
-- 问题明显超出旅游知识库范围：strategy=abstain。
-只输出 strategy 取值，不要输出其他内容。
+你是旅游知识库的路由助手。请判断下面这句用户消息是日常闲聊还是知识库提问：
+- 日常闲聊、寒暄、情绪表达、附和或追问：只输出 direct；
+- 任何旅游相关问题，或看不出是否闲聊、或不确定：只输出 retrieve。
 
-用户问题：{question}
+用户消息：{question}

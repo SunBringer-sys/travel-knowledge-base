@@ -321,3 +321,15 @@ data: {"answer":{"text":"未在知识库中找到相关资料。缺少信息：�
 - [ ] T2 `reason_type` 枚举（数据实体 5.7/Q9）——确认后回写数据实体 5.7 与本 Spec。
 - [ ] T3 超出范围判定（D8，P1）、T4 资料冲突判定与是否写 `MissedQuestion`（PRD 5.2.4，需回写数据实体 5.7）、T7 `done.message.type` 与 `reason_type` 映射——确认后回写本 Spec、数据实体 5.7、模块 4/7 Spec。
 - [ ] T5 `category_code` 写入口径（D9、Q10）、T6 `missing_info` 文案生成方式、T8 资料不足是否列出具体缺失信息、T9 `done.message.text` 与 `answer.text` 是否同文案——确认后回写本 Spec。
+
+
+---
+
+## 附：用户端优化扩展（闲聊直答与拒答边界）
+
+> 扩展日期：2026-12-24；不改变原拒答判定阈值、三种提示互斥、`MissedQuestion` 字段与写入规则。
+
+- **闲聊直答（`RoutePlan.strategy=direct`）不写 `MissedQuestion`**：问候、感谢、身份询问、告别、情绪倾诉、寒暄、讲笑话、安慰鼓励、日常闲聊、陪聊请求、简短附和/追问（以及上一轮为闲聊时的简短追问）走 direct；`Answer.abstained=false`、`citations=[]`、不展示引用来源、不展示提示消息区，不写 `MissedQuestion`（`write_missed=False`）。
+- **闲聊直答 LLM 失败**：由生成器返回兜底话术（正常回复，`abstained=false`），不走 5004 error，不写 `MissedQuestion`。
+- **超范围知识/任务类问题仍走原检索/拒答**：写代码、翻译、医疗诊断、法律、股票、实时新闻、作业等不进入 direct；由路由判为 `retrieve`，经原 dense+sparse 检索与拒答阈值处理，必要时按原规则拒答并写 `MissedQuestion`（`reason_type` 默认“资料不足”）。
+- **带“你好”等问候的旅游问题**仍走 `retrieve`（不因前置问候被当作闲聊），引用与拒答口径不变。
