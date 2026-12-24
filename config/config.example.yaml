@@ -23,6 +23,15 @@ minio:
   bucket: travel-kb
   # access_key / secret_key 只从 .env 或环境变量读取，不写入本文件
 
+# ---------------- 知识图谱支路（Neo4j，P2 扩展，默认关闭） ----------------
+graph:
+  enabled: false            # 默认关闭：关闭时不导入 neo4j 驱动、不产生任何图库调用
+  uri: bolt://192.168.10.150:7687   # 对应 .env 的 NEO4J_URL
+  user: neo4j               # 对应 .env 的 NEO4J_USER
+  database: neo4j           # 对应 .env 的 NEO4J_DATABASE
+  timeout_seconds: 5        # 对应 .env 的 NEO4J_TIMEOUT_SECONDS
+  # password 只从 .env / 环境变量 NEO4J_PASSWORD 读取，不写入本文件
+
 # ---------------- 资料与分块 ----------------
 material:
   allow_pdf: false          # PDF 解析开关（C6 待确认，默认关闭）

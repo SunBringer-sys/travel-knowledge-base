@@ -40,6 +40,7 @@ from rag.contracts.models import (
     STRATEGY_DIRECT,
     STRATEGY_RETRIEVE,
     Answer,
+    ContextBlock,
     Query,
     RoutePlan,
     SubQuery,
@@ -61,7 +62,7 @@ from rag.infra.errors import (
     GatewayError,
 )
 from rag.infra.logging import get_logger
-from rag.orchestration import registry, tracer
+from rag.orchestration import kg_pipeline, registry, tracer
 from rag.orchestration.tracer import add_event, create_trace, elapsed_ms, start_timer
 
 # 日志器（模块列记为 query_pipeline）
@@ -232,7 +233,9 @@ def _cache_key(query: Query, version_snapshot: str, settings: Any) -> str:
     """
     embedding_version = str(settings.get("embedding.model_version") or "")
     llm_model = str(settings.get("llm.model") or "")
-    model_version = embedding_version + "|" + llm_model
+    # 图谱开关纳入 model_version 段：启用/关闭图谱的查询结果缓存互不串用
+    kg_flag = "kg=1" if kg_pipeline.graph_enabled(settings) else "kg=0"
+    model_version = embedding_version + "|" + llm_model + "|" + kg_flag
     tenant = "default"
     return build_query_result_key(tenant, getattr(query, "acl", None) or ["public"],
                                   version_snapshot, model_version, getattr(query, "text", ""))
@@ -788,6 +791,10 @@ def ask(query: Query, callbacks: Any = None, *, record_id: str = "", trace_id: s
         gen_error: Optional[str] = None
         gen_code: Optional[int] = None
         answer: Optional[Answer] = None
+        # 图谱支路（P2，仅 graph.enabled=true）：在拒答判定之后、生成之前追加图谱证据块；
+        # 不进 Fuser/RRF/Reranker，不影响 dense/sparse、拒答阈值与 hit_material；
+        # 图支路失败只丢图谱段并写 TraceEvent(graph)，不影响正常回答
+        blocks = _append_graph_blocks(query, blocks, repo, settings, trace)
         try:
             generator = registry.get_component("generator")
 
@@ -873,6 +880,62 @@ def ask(query: Query, callbacks: Any = None, *, record_id: str = "", trace_id: s
             error_code=CODE_QA_INTERNAL, error_message=None,
             asked_at=asked_at, lanes=lanes, timing_ms=elapsed_ms(started_all),
         )
+
+
+# ===========================================================================
+# 内部辅助：图谱证据段（模块 10 · 知识图谱支路，仅 graph.enabled=true）
+# ===========================================================================
+def _append_graph_blocks(query: Query, blocks: list, repo: Any, settings: Any, trace: Trace) -> list:
+    """查询图谱证据并追加为独立 ContextBlock（source="kg"，保留全局 [n] 编号）。
+
+    - graph.enabled=false（默认）：直接返回原 blocks，不写 TraceEvent、不调用图库；
+    - 启用：经 kg_pipeline 查 1~2 跳事实并回查已发布单元；成功写 TraceEvent(step="graph")，
+      每条事实生成一个 ContextBlock（cid 接在检索证据之后递增，origin 标注图谱来源，
+      chunk_id 为事实边上的 chunk_id）；无命中写空结果事件；
+    - 异常/失败：只丢弃图谱段并写 TraceEvent(step="graph", error=异常类型)，原 blocks 不受影响。
+    """
+    if not kg_pipeline.graph_enabled(settings):
+        return blocks
+    t0 = start_timer()
+    graph_error: Optional[str] = None
+    graph_blocks: list = []
+    output: dict = {"entities": [], "facts": [], "dropped": 0}
+    try:
+        evidence = kg_pipeline.query_graph_evidence(
+            str(getattr(query, "text", "") or ""), settings=settings, biz_repo=repo,
+        )
+        output = {
+            "entities": list(evidence.get("entities") or []),
+            "facts": len(evidence.get("facts") or []),
+            "dropped": int(evidence.get("dropped") or 0),
+        }
+        next_cid = max([int(getattr(b, "cid", 0) or 0) for b in (blocks or [])] or [0]) + 1
+        for fact in evidence.get("facts") or []:
+            title = str(fact.get("unit_title") or "")
+            origin = kg_pipeline.KG_ORIGIN + ((" › " + title) if title else "")
+            graph_blocks.append(ContextBlock(
+                cid=next_cid,
+                text=kg_pipeline.format_fact_text(fact),
+                origin=origin,
+                chunk_id=str(fact.get("chunk_id") or ""),
+                source="kg",
+            ))
+            next_cid += 1
+    except Exception as exc:
+        # 图支路失败：只丢图谱段并记 TraceEvent，不影响正常回答
+        graph_error = type(exc).__name__
+        logger.warning("图谱证据查询失败，丢弃图谱段继续回答：trace_id=%s（%s）" % (
+            getattr(trace, "trace_id", "-"), graph_error))
+        graph_blocks = []
+    add_event(
+        trace, "graph",
+        input={"query": str(getattr(query, "text", "") or "")},
+        output=output,
+        elapsed_ms=elapsed_ms(t0), error=graph_error,
+    )
+    if not graph_blocks:
+        return blocks
+    return list(blocks or []) + graph_blocks
 
 
 # ===========================================================================

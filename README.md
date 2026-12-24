@@ -25,7 +25,7 @@
 - 用户端问答仍匿名可用（`/api/qa/ask` 无需登录）；页面不新增用户管理页，不做自助注册、完整 RBAC 菜单权限与发布审核流。
 
 ### 本期不做
-用户端注册登录、会话历史、多轮对话、多语言、图片类资料解析、模型微调、运营统计看板、完整 RBAC 角色权限/自助注册/用户管理页面（管理端仅保留登录 + 两级角色 + 租户隔离）、操作记录、系统配置、发布审核流、本体与图谱、图数据库、Redis；管理端不做资料删除/替换/编辑，不做知识单元新增/编辑/删除；问答记录与未命中问题不提供管理页面。
+用户端注册登录、会话历史、多轮对话、多语言、图片类资料解析、模型微调、运营统计看板、完整 RBAC 角色权限/自助注册/用户管理页面（管理端仅保留登录 + 两级角色 + 租户隔离）、操作记录、系统配置、发布审核流、Redis；图谱支路仅作为默认关闭的可选扩展（Neo4j，`graph.enabled=false`，见下文“知识图谱支路”）；管理端不做资料删除/替换/编辑，不做知识单元新增/编辑/删除；问答记录与未命中问题不提供管理页面。
 
 ## 技术方案
 系统按五层自研架构组织：API 层（协议转换、参数校验、SSE 推送）→ 编排层（显式步骤、失败降级、任务状态推进）→ 组件层（解析、分块、嵌入、召回、融合、重排、上下文构建、生成等，一个组件一个职责）→ 契约层（业务实体与契约对象的数据结构）→ 基础设施层（模型网关、向量库、文档库、对象存储、业务库、缓存、配置、日志）。
@@ -50,7 +50,7 @@ flowchart TB
     end
     subgraph INFRA["基础设施层 rag/infra"]
         G["模型网关：llm_gateway / embedding_gateway / rerank_gateway"]
-        S["biz_repo · vector_store · doc_store · object_store · cache · config · logging"]
+        S["biz_repo · vector_store · doc_store · object_store · graph_store（可选）· cache · config · logging"]
     end
     DB[("SQLite data/app.db")]
     MV[("Milvus travel_kb_chunks")]
@@ -88,6 +88,7 @@ flowchart TB
 | `2_原型图/` | 7 页低保真原型（管理端 01～05、用户端 06～07）的 `.pen` 文件、线框图与生成/自检脚本（`_gen_pen.py`、`_check_pen.py`） |
 | `5_各个模块的文档/0_模块Spec拆分清单.md` | 9 个模块的拆分总览与统一约束 |
 | `5_各个模块的文档/1～9/` | 9 份模块级 SPEC：资料管理、知识单元管理、首页与问答入口、智能问答与引用来源、拒答与未命中记录、离线导入链、在线查询链、契约与基础设施、评测与回归 |
+| `5_各个模块的文档/10_知识图谱支路/旅游知识库-知识图谱支路-SPEC.md` | 知识图谱支路 SPEC（P2 扩展，默认关闭）：图数据模型、导入/查询链改动、配置与部署示例 |
 | `CLAUDE.md` | 项目约定：范围、目录结构、硬规则（状态枚举、发布/重传/拒答规则）与常用命令 |
 
 ## 目录结构
@@ -99,10 +100,10 @@ flowchart TB
 ├── 5_各个模块的文档/     # 模块 Spec 拆分清单与 9 份模块级 SPEC
 ├── rag/
 │   ├── api/            # 路由与协议转换（app / routes_material / routes_unit / routes_meta / routes_qa）
-│   ├── orchestration/  # 编排：import_pipeline / query_pipeline / tracer / registry
+│   ├── orchestration/  # 编排：import_pipeline / query_pipeline / kg_pipeline / tracer / registry
 │   ├── components/     # 组件：解析、清洗、分块、嵌入、索引写入与查询链各组件
 │   ├── contracts/      # 契约：models.py（12 个契约对象）+ protocols.py（13 个组件协议）
-│   ├── infra/          # 基础设施：模型网关、向量库、文档库、对象存储、仓储、缓存、配置、日志
+│   ├── infra/          # 基础设施：模型网关、向量库、文档库、对象存储、图存储（可选）、仓储、缓存、配置、日志
 │   ├── static/         # 前端页面：index.html（用户端首页）/ qa.html（问答页）/ admin.html（管理端）
 │   └── main.py         # 进程入口：api / worker / model 三种角色
 ├── resources/prompts/  # 提示词模板
@@ -114,7 +115,7 @@ flowchart TB
 
 ## 快速开始
 ### 环境依赖
-Python 3.11；依赖：`fastapi`、`uvicorn`、`pydantic`、`pyyaml`、`python-dotenv`、`pymongo`、`pymilvus`、`minio`、`httpx`、`openai`、`numpy`、`FlagEmbedding`、`torch`、`pytest`（`FlagEmbedding` / `torch` 仅在本地嵌入或重排时才用到，可后装）。
+Python 3.11；依赖：`fastapi`、`uvicorn`、`pydantic`、`pyyaml`、`python-dotenv`、`pymongo`、`pymilvus`、`minio`、`httpx`、`openai`、`numpy`、`FlagEmbedding`、`torch`、`pytest`（`FlagEmbedding` / `torch` 仅在本地嵌入或重排时才用到，可后装；`neo4j` 仅在启用知识图谱支路时手动 `pip install neo4j`，默认关闭时不需要，代码不自动安装）。
 
 ### 中间件（示例环境：Ubuntu 虚拟机 `192.168.10.150`）
 | 服务 | 端口 | 用途 |
@@ -123,6 +124,7 @@ Python 3.11；依赖：`fastapi`、`uvicorn`、`pydantic`、`pyyaml`、`python-d
 | Attu | 7000 | Milvus 可视化管理（可选） |
 | MinIO | 9000 / 9001 | 资料原文件（API 9000，控制台 9001） |
 | MongoDB | 27017 | Trace 与 QaRecord |
+| Neo4j（可选，默认不启用） | 7474 / 7687 | 知识图谱证据支路（仅 `graph.enabled=true` 时使用） |
 
 ### 配置
 ```bash
@@ -170,6 +172,43 @@ python eval/run_ragas.py --dataset eval/dataset/travel_eval_v2.jsonl
 - **口径**：检索层指标用金标准块 `gold_chunk_ids` 规则计算（不用答案倒推，空 gold 不计入分母）；生成层指标由 LLM-as-judge（`eval/prompts/judge.md`）打分；拒答正确率单独统计，不混入答案正确率；坏例按 `retrieval` / `rerank` / `generation` / `abstain` 归因。与课件 RAGAS 指标的对应关系见评测报告“与课件 RAGAS 指标口径对应”一节。
 - 详见 `eval/README.md`。
 
+## 知识图谱支路（Neo4j，可选，默认关闭）
+
+> 对应 SPEC：`5_各个模块的文档/10_知识图谱支路/旅游知识库-知识图谱支路-SPEC.md`
+
+- **默认 `graph.enabled=false`**：不导入 `neo4j` 驱动、不连接图库、不产生任何图库调用；发布/下架/重传与查询行为、Trace 8 步、dense/sparse、RRF、重排、拒答阈值均与未引入图谱支路前完全一致。
+- **启用步骤**（代码不会自动安装依赖）：
+  1. 手动安装驱动：`pip install neo4j`；
+  2. 在项目根目录 `.env` 配置（按课件变量名，不用 `NEO4J_URI` / `NEO4J_USERNAME`）：
+     `NEO4J_URL=bolt://192.168.10.150:7687`、`NEO4J_USER=neo4j`、`NEO4J_PASSWORD=<密码>`、`NEO4J_DATABASE=neo4j`、`NEO4J_TIMEOUT_SECONDS=5`；
+  3. 在 `config/config.yaml` 设置 `graph.enabled: true`（或环境变量 `GRAPH_ENABLED=true`；`graph.uri/user/database/timeout_seconds` 也可在配置文件中覆盖）；
+  4. 重启 API 进程与 Worker 进程；之后**新发布**的知识单元会在置 `已发布` 后 best-effort 抽取实体/关系写图（已发布历史单元因索引任务幂等跳过，不会自动补写图）。
+- **图数据模型**：`Entity(name, type, tenant, acl, unit_id, material_id, version)`（唯一约束 `(name, type)`）；`KnowledgeUnitRef(unit_id, chunk_id, material_id, version, tenant, acl)`（`unit_id` 索引）；`RELATED_TO(relation, unit_id, material_id, version, tenant, acl, chunk_id)`，`relation` 仅限 `LOCATED_IN / NEAR / INCLUDES / CONNECTS / RECOMMENDED_WITH`，每条边必须带 `chunk_id`。
+- **导入链**：发布置 `已发布` 后经 `llm_gateway` + `resources/prompts/kg_extract.md` 抽取写图，幂等；失败只记日志不改发布状态。下架与重传旧版本下架时按 `unit_id` 删图，失败不阻塞主流程；不新增状态枚举。
+- **查询链**：仅启用时执行；不调用 LLM 匹配实体（问题文本对图中实体名子串匹配），查 1~2 跳，强制 `tenant="default"` 且 `acl` 含 `public`；每条事实用边上的 `chunk_id` 回查已发布知识单元，未发布/已下架/旧版本丢弃；图谱证据以 `ContextBlock.source="kg"` 独立成段（模板单独成段“图谱证据链”，保留 `[n]` 编号），不进 Fuser/RRF/Reranker；图库异常只丢图谱段并写 `TraceEvent(step="graph")`，不影响正常回答。
+- **Neo4j 部署示例**（仅示例，不随项目自动启动容器；按课件镜像与变量名）：
+
+```yaml
+# docker-compose.kg.example.yml（示例）
+services:
+  neo4j:
+    image: neo4j:5.15.0-community
+    ports:
+      - "7474:7474"      # Neo4j Browser
+      - "7687:7687"      # Bolt
+    environment:
+      NEO4J_AUTH: neo4j/CHANGE_ME_PASSWORD
+    volumes:
+      - neo4j_data:/data
+volumes:
+  neo4j_data:
+```
+
+```bash
+# 修改 .env 中 NEO4J_PASSWORD 与示例 NEO4J_AUTH 一致后，按需启动（示例）
+docker compose -f docker-compose.kg.example.yml up -d
+```
+
 ## 当前进度
 | 阶段 | 状态 |
 | --- | --- |
@@ -187,6 +226,8 @@ python eval/run_ragas.py --dataset eval/dataset/travel_eval_v2.jsonl
 | 第 6 步 代码 · 模块 4 智能问答与引用来源（含 `qa.html`） | 已完成 |
 | 第 6 步 代码 · 模块 5 拒答与未命中记录 | 已完成 |
 | 第 6 步 代码 · 模块 9 评测与回归 | 已完成 |
+| 扩展 · 管理端登录与数据隔离 | 已完成 |
+| 扩展 · 知识图谱支路（Neo4j，默认关闭） | 已完成 |
 
 ## 说明
 本项目为课程实战项目，未声明开源许可证。性能指标、分块参数、检索参数、拒答阈值等默认值均为可配置项，待评测后校准（见概要设计总纲 10.1）。

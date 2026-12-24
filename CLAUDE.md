@@ -40,6 +40,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **后端**：Python 3.11 + FastAPI + Uvicorn
 - **业务库**：SQLite
 - **向量库**：Milvus（稠密 + 稀疏向量，元数据过滤）
+- **图数据库**：Neo4j（可选，P2 知识图谱支路；`graph.enabled` 默认 `false`，启用时手动 `pip install neo4j`，代码不自动安装）
 - **文档库**：MongoDB（Trace、QaRecord）
 - **对象存储**：MinIO（资料原文件）
 - **前端**：原生 HTML/CSS/JS + SSE，由 API 进程静态托管
@@ -55,12 +56,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   ├── 5_各个模块的文档/
   ├── rag/
   │   ├── api/                # routes_material.py / routes_unit.py / routes_qa.py / app.py
-  │   ├── orchestration/      # import_pipeline.py / query_pipeline.py / tracer.py / registry.py
+  │   ├── orchestration/      # import_pipeline.py / query_pipeline.py / kg_pipeline.py / tracer.py / registry.py
   │   ├── components/         # parser / cleaner / chunker / embedder / index_writer / rewriter /
   │   │                       # router / retriever / fuser / reranker / context_builder / generator / evaluator
   │   ├── contracts/          # models.py（12 个契约对象，只放数据）/ protocols.py
   │   ├── infra/              # llm_gateway / embedding_gateway / rerank_gateway / vector_store /
-  │   │                       # object_store / doc_store / biz_repo / cache / config / logging
+  │   │                       # object_store / doc_store / graph_store / biz_repo / cache / config / logging
   │   ├── static/             # 前端网页
   │   └── main.py             # 入口：api / worker / model 角色
   ├── resources/prompts/      # 提示词模板（与 rag/ 同级）
@@ -107,6 +108,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 管理端鉴权（后续扩展已落地）：管理端登录 + 两级角色（`super_admin` / `admin`）+ 租户隔离（`tenant_id`），所有管理端接口（`/api/materials*`、`/api/units*`）需登录（未登录 401）；账号由 `python -m rag.main create-user` 创建；用户端问答仍匿名（`/api/qa/ask` 公开可用）；会话用 SQLite `user_session` 表 + HttpOnly `SameSite=Lax` 的 `tk_session` Cookie，token 只存 sha256 摘要；**不做完整 RBAC 菜单权限、不做自助注册、不做发布审核流、不做用户管理页面**。
 - 不做操作记录、系统配置、未命中问题管理页、问答记录页、发布审核流、多语言、图片解析、模型微调、运营统计看板。
 - 问答记录只落库（MongoDB），不做管理页面。
+- 知识图谱支路（P2 扩展，默认关闭）：`graph.enabled` 默认 `false`；关闭时不导入 neo4j 驱动、不产生任何图库调用，行为不变。启用时：发布置已发布后 best-effort 抽取写图、下架/重传旧版本 best-effort 按 `unit_id` 删图（失败只记日志，不改发布状态、不新增状态枚举）；查询链仅启用时执行，不调用 LLM 匹配实体，查 1~2 跳，强制 `tenant=default` 且 `acl` 含 `public`，按边 `chunk_id` 回查已发布单元过滤未发布/已下架/旧版本，图谱证据用 `ContextBlock.source="kg"` 独立成段（模板单独“图谱证据链”段，保留 `[n]`），不进 Fuser/RRF/Reranker，不改 dense/sparse、RRF、重排与拒答阈值；图库异常只丢图谱段并写 `TraceEvent(graph)`。`.env` 变量名按课件：`NEO4J_URL` / `NEO4J_USER` / `NEO4J_PASSWORD` / `NEO4J_DATABASE` / `NEO4J_TIMEOUT_SECONDS`（不写 `NEO4J_URI` / `NEO4J_USERNAME`）。详见 `5_各个模块的文档/10_知识图谱支路/旅游知识库-知识图谱支路-SPEC.md`。
 - 产品名：旅游知识库；用户端形态：网页；资料格式：Markdown 为主，PDF 可选。
 - 分类固定五类：交通、景点、线路、美食、酒店，不设子分类。
 
@@ -130,7 +132,8 @@ PRD 9.2（#8 切分粒度、#12 拒答口径、#14 引用展示等）与概要�
 - 第 2 步 数据实体设计：已完成（`3_概要设计/数据实体设计.md`）。
 - 第 3 步 概要设计总纲：已完成（`3_概要设计/旅游知识库概要设计总纲.md`）。
 - 第 4 步 低保真原型图（7 页 .pen + 线框图）及评审修正：已完成。
-- **下一步：第 5 步 模块级 Spec**（按概要设计总纲第 4 章 + PRD 第 5 章拆分，待用户确认清单后逐个模块编写，存 `5_各个模块的文档/<序号>_<模块名>/`）。
+- 扩展 · 管理端登录与数据隔离：已完成（模块 10 文档 `5_各个模块的文档/10_管理端登录与数据隔离/`）。
+- 扩展 · 知识图谱支路（Neo4j，默认关闭）：已完成（`5_各个模块的文档/10_知识图谱支路/`、`rag/infra/graph_store.py`、`rag/orchestration/kg_pipeline.py`、`resources/prompts/kg_extract.md`）。
 
 ## 常用命令（原型生成与检查）
 

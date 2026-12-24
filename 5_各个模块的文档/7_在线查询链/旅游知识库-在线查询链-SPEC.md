@@ -86,7 +86,7 @@
 7. 提供组件 Protocol 与实现：`Rewriter`、`Router`、`Retriever`（dense/sparse）、`Fuser`、`Reranker`、`ContextBuilder`、`Generator`、`tracer.py`、`registry.py`；提示词模板放 `resources/prompts/`。
 8. 在 `tests/test_query_pipeline.py`、`tests/test_query_components.py` 落单测（喂假实现/假 gateway）。
 
-**非目标**：HTTP 路由、参数校验、限流、SSE 协议与 `done.message` 透传、`qa.html` 页面（模块 4）；拒答规则/阈值定义/`done.message` 类型与文案定义（模块 5）；资料解析/索引/导入 Worker（模块 6）；`infra/*` 实现（模块 8）；`evaluator.py`、`eval/*`（模块 9）；`rag/main.py`（模块 8）；未命中问题管理页面、问答记录管理页面（不做）；本体与图谱（P2）。
+**非目标**：HTTP 路由、参数校验、限流、SSE 协议与 `done.message` 透传、`qa.html` 页面（模块 4）；拒答规则/阈值定义/`done.message` 类型与文案定义（模块 5）；资料解析/索引/导入 Worker（模块 6）；`infra/*` 实现（模块 8）；`evaluator.py`、`eval/*`（模块 9）；`rag/main.py`（模块 8）；未命中问题管理页面、问答记录管理页面（不做）；本体与图谱（P2；图谱支路作为可选扩展单独实现，默认关闭，见附节与 `5_各个模块的文档/10_知识图谱支路/旅游知识库-知识图谱支路-SPEC.md`）。
 
 ## 2. 页面范围
 
@@ -464,3 +464,17 @@ routes_qa: 发送 done（带 persisted、abstained、message）→ 结束流；e
 - [ ] T3 拒答阈值作用分数与 `abstain.score_source`（承接模块 5 T1）、T6 检索参数 D12 经评测校准后回写。
 - [ ] T4 模型供应商/模型名/额度（C3）、T5 Milvus 稀疏/BM25（C4）确认后回写配置与模块 8 Spec。
 - [ ] T7 缓存容量/开关/命中回放（模块 4 T13）、T8 引用后校验策略（T8 口径确认后回写模块 4；如改为 `done` 后校准正文，需同步模块 4 `qa.html` 渲染）、T9 生成超时/重试与性能预算、T11 资料不足/超出范围/资料冲突 P0 判定（承接模块 5 T3/T4）、T12 提示词模板版本/占位符、T13 敏感信息与指令型语句过滤：评审确认后回写本 Spec 与相关模块 Spec。
+
+
+## 附：知识图谱支路扩展（P2，默认关闭）
+
+> 详见 `5_各个模块的文档/10_知识图谱支路/旅游知识库-知识图谱支路-SPEC.md`；以下为对模块 7 的增量说明，不改变原有 8 步主链路与拒答规则。
+
+- **开关**：`graph.enabled` 默认 `false`。关闭时不查询图库、不写 `graph` TraceEvent，`Trace.events` 仍为原 8 步，行为与上文完全一致。
+- **执行位置**：`graph.enabled=true` 时，在“拒答判定之后、生成之前”由 `query_pipeline._append_graph_blocks` 追加图谱证据段（`TraceEvent.step="graph"` 位于 `context` 之后、`generate` 之前；拒答分支不追加、不调用图库）。
+- **不调用 LLM 匹配实体**：`kg_pipeline.query_graph_evidence` 取图中默认租户公开实体名，与问题文本做子串匹配（长名优先，最多 5 个），查 1~2 跳事实；查询强制 `tenant="default"` 且 `acl` 含 `public`。
+- **回查过滤**：每条事实用边上的 `chunk_id` 经 `biz_repo.get_unit_by_chunk_id` 回查 `KnowledgeUnit`，只保留 `已发布`、`chunk_id` 一致且非旧版本（与 `biz_repo.get_material(material_id)` 最新版本一致）的单元；未发布/已下架/旧版本丢弃。
+- **独立成段，不进主检索链**：每条事实生成 `ContextBlock(cid=检索块最大 cid + 1 递增, source="kg", origin="知识图谱证据 › 单元标题", chunk_id=事实 chunk_id)` 追加到 `blocks` 末尾；**不进 Fuser/RRF/Reranker**，不改 dense/sparse、RRF、重排与拒答阈值；`ContextBlock.source` 默认 `"rag"`（兼容既有构造），生成模板（`resources/prompts/generator.md` 新增 `{kg_evidence}`）把 `source="kg"` 的块单独渲染为“图谱证据链”段，保留 `[n]` 编号。
+- **失败隔离**：图库/回查异常只丢弃图谱段并写 `TraceEvent(step="graph", error=异常类型名)`，正常回答不受影响。
+- **缓存**：查询结果缓存键的 `model_version` 段拼接 `kg=0/kg=1`，启用/关闭图谱的缓存互不串用。
+- **不新增**：`ScoredChunk.source` 仍只用 `dense`/`sparse`/`fused`（图谱证据不经 ScoredChunk 流转，只是 ContextBlock 的来源标记）。
