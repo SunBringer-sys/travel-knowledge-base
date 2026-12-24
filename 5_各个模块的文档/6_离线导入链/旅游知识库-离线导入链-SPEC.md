@@ -8,7 +8,7 @@
 
 ### 0.1 模块目标（对应 PRD 5.1.1、5.1.2）
 
-实现离线导入链的 Worker 侧（导入链六步做到 ⑤，⑥ 本体与图谱本期不做）：
+实现离线导入链的 Worker 侧（导入链六步做到 ⑤；⑥ 本体与图谱作为 P2 扩展“知识图谱支路”实现，默认关闭，见 `5_各个模块的文档/10_知识图谱支路/旅游知识库-知识图谱支路-SPEC.md`）：
 1. **parse 任务**：读原文件（MinIO）→ Parser → Cleaner → Chunker → 写 `Section` 与 `待发布` 的 `KnowledgeUnit` → 推进 `TravelMaterial.parse_status`（解析中 / 解析完成 / 解析失败）。
 2. **index 任务（发布）**：生成 `chunk_id` → Embedder（稠密 + 稀疏）→ IndexWriter 写 Milvus → 写入成功后置 `KnowledgeUnit.publish_status=已发布`、写 `chunk_id`、记录 `published_at`。
 3. **index 任务（下架清理）**：按 `chunk_id` 删除 Milvus 向量、清理缓存。
@@ -406,3 +406,13 @@
 - [ ] T1 切分粒度与分块参数（PRD #8、D5）确认后回写本 Spec 与配置默认值。
 - [ ] T2 PDF 解析开关（C6）、T3 Milvus 稀疏/BM25（C4）、T4 嵌入运行方式（C1/D16）确认后回写配置与模块 8 Spec。
 - [ ] T5 Worker 轮询间隔/并发/取任务顺序/孤儿任务处理、T6 失败重试策略（Q13）、T7 index 分流规则、T8 同版本重复解析幂等、T9 `unit_id`/`chunk_id` 生成算法、T10 跨进程缓存失效口径、T11 parse 失败文案、T12 重传后旧版本待发布单元处理与原文/清洗文本落点：确认后回写本 Spec 与数据实体设计（Q13 等）。
+
+
+## 附：知识图谱支路扩展（P2，默认关闭）
+
+> 详见 `5_各个模块的文档/10_知识图谱支路/旅游知识库-知识图谱支路-SPEC.md`；以下为对模块 6 的增量说明，不改变原有 parse/index 任务与状态枚举。
+
+- **开关**：`graph.enabled` 默认 `false`。关闭时本模块不调用图谱代码、不导入 `neo4j` 驱动，行为与上文完全一致。
+- **发布成功后写图（best-effort）**：`_publish_unit` 在 Milvus 写入成功、置 `已发布` 并清缓存之后，调用 `kg_pipeline.ingest_unit_graph(unit, material)`：经 `llm_gateway` + `resources/prompts/kg_extract.md` 抽取 `entities/relations`，写入 Neo4j（`Entity(name,type)` 唯一约束、`KnowledgeUnitRef(unit_id)`、带 `chunk_id` 的 `RELATED_TO` 边，relation 限 5 种），按 `unit_id` 幂等覆盖。任何失败只记日志，**不改发布状态与任务状态**。
+- **下架 / 重传旧版本删图（best-effort）**：`_cleanup_unit` 与 `_demote_old_version_units` 在置 `已下架`、删向量、清缓存之后调用 `kg_pipeline.delete_unit_graph(unit_id)`；失败只记日志，不阻塞主流程。
+- **不变项**：状态枚举不新增；`job_type` 不新增；发布时机（Milvus 写入成功后才置已发布）不变；重传 `v1 → v2` 规则不变。

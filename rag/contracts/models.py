@@ -170,16 +170,18 @@ class RoutePlan:
 
 @dataclass
 class ContextBlock:
-    """ContextBlock 上下文块（数据实体 6.9）：提供给生成的证据块（带引用编号）。
+    """ContextBlock 上下文块（数据实体 6.9 / 模块 10 扩展）：提供给生成的证据块（带引用编号）。
 
     cid 从 1 递增，与 Answer.citations 的编号一一对应；
-    origin 形如“资料名称 › 章节 › 页/行号”。
+    origin 形如“资料名称 › 章节 › 页/行号”；
+    source 为来源标记：rag=检索/重排证据（默认，兼容既有构造），kg=知识图谱证据链。
     """
 
     cid: int
     text: str
     origin: str
     chunk_id: str
+    source: str = "rag"
 
 
 @dataclass

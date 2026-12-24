@@ -46,6 +46,7 @@ from rag.infra.errors import CODE_UNIT_NOT_FOUND, BizError
 from rag.infra.logging import get_logger
 from rag.infra.object_store import build_object_key, get_object_store
 from rag.infra.vector_store import get_vector_store
+from rag.orchestration import kg_pipeline
 
 # 东八区时区（时间统一 ISO 8601 +08:00）
 _CST = timezone(timedelta(hours=8))
@@ -464,6 +465,8 @@ def _demote_old_version_units(repo: Any, material_id: str, new_version: str) -> 
         old_version = str(unit.get("source_material_version") or "")
         if old_version:
             invalidate_all_tags(old_version)
+        # 4) 图谱支路：按 unit_id 删除旧版本图数据（best-effort，失败只记日志不阻塞主流程）
+        kg_pipeline.delete_unit_graph(unit_id, settings=get_settings())
     logger.info("重传旧版本已发布单元自动下架 %s 条：material_id=%s new_version=%s" % (
         len(demoted), material_id, new_version), extra={"material_id": material_id, "unit_id": "-"})
 
@@ -715,6 +718,24 @@ def _publish_unit(job: dict, repo: Any, unit: dict) -> None:
         invalidate_all_tags(version)
     _set_progress(repo, job_id, 90)
     logger.info("知识单元发布成功：job_id=%s unit_id=%s chunk_id=%s" % (job_id, unit_id, chunk_id), extra=extra)
+    # 7) 图谱支路（best-effort，仅 graph.enabled=true 执行）：发布置已发布后抽取实体/关系写图；
+    #    幂等；任何失败只记日志，绝不改变发布状态与任务状态
+    try:
+        kg_pipeline.ingest_unit_graph(
+            {
+                "unit_id": unit_id,
+                "chunk_id": chunk_id,
+                "content": content,
+                "source_material_id": material_id,
+                "source_material_version": version,
+                "title": str(unit.get("title") or ""),
+            },
+            material={"material_id": material_id, "version": version, "tenant": tenant, "acl": acl},
+            settings=get_settings(),
+        )
+    except Exception as exc:
+        # 双保险：kg_pipeline 内部已兜底，这里确保任何异常都不影响发布任务
+        logger.warning("图谱写入异常（忽略）：unit_id=%s（%s）" % (unit_id, type(exc).__name__))
 
 
 def _cleanup_unit(job: dict, repo: Any, unit: dict) -> None:
@@ -730,6 +751,8 @@ def _cleanup_unit(job: dict, repo: Any, unit: dict) -> None:
     if not chunk_id:
         # 无可清理向量：幂等成功
         logger.info("清理任务幂等跳过（chunk_id 为空）：job_id=%s unit_id=%s" % (job_id, unit_id), extra=extra)
+        # 下架清理同样兜底删除该单元图数据（best-effort；曾发布过的单元必有 chunk_id，这里仅防御）
+        _safe_delete_unit_graph(unit_id)
         return
     _set_progress(repo, job_id, 50)
     # 按 chunk_id 删除向量（不存在视为成功，幂等；失败抛 BizError(5005) 由 execute_job 置失败）
@@ -742,6 +765,16 @@ def _cleanup_unit(job: dict, repo: Any, unit: dict) -> None:
     if version:
         invalidate_all_tags(version)
     _set_progress(repo, job_id, 90)
+    # 图谱支路：下架清理后按 unit_id 删除图数据（best-effort，失败只记日志不阻塞主流程）
+    _safe_delete_unit_graph(unit_id)
+
+
+def _safe_delete_unit_graph(unit_id: str) -> None:
+    """下架/清理时删除图数据的兜底包装：任何异常只记日志，绝不阻塞主流程、不改任务状态。"""
+    try:
+        kg_pipeline.delete_unit_graph(unit_id, settings=get_settings())
+    except Exception as exc:
+        logger.warning("图谱删除异常（忽略）：unit_id=%s（%s）" % (unit_id, type(exc).__name__))
 
 
 __all__ = [

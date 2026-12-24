@@ -38,6 +38,13 @@ DEFAULTS = {
     "milvus.uri": "http://192.168.10.150:19530",
     "milvus.collection": "travel_kb_chunks",
     "milvus.dense_dim": 1024,
+    # ---- 知识图谱支路（Neo4j，默认关闭；关闭时不导入 neo4j 驱动、不产生任何图库调用） ----
+    "graph.enabled": False,
+    "graph.uri": "bolt://192.168.10.150:7687",
+    "graph.user": "neo4j",
+    "graph.password": "",
+    "graph.database": "neo4j",
+    "graph.timeout_seconds": 5,
     "minio.endpoint": "192.168.10.150:9000",
     "minio.bucket": "travel-kb",
     "minio.access_key": "",
@@ -105,7 +112,16 @@ REQUIRED_BASE_KEYS = ("sqlite.path", "mongodb.uri", "milvus.uri", "minio.endpoin
 REQUIRED_LLM_KEYS = ("llm.model", "llm.api_key")
 
 # 密钥类配置项：任何日志/报错都不能打印其值
-SECRET_KEYS = ("llm.api_key", "minio.access_key", "minio.secret_key", "mongodb.uri")
+SECRET_KEYS = ("llm.api_key", "minio.access_key", "minio.secret_key", "mongodb.uri", "graph.password")
+
+# 环境变量名别名表：个别配置项按课件约定的变量名读取（不写 NEO4J_URI / NEO4J_USERNAME）
+ENV_ALIASES = {
+    "graph.uri": "NEO4J_URL",
+    "graph.user": "NEO4J_USER",
+    "graph.password": "NEO4J_PASSWORD",
+    "graph.database": "NEO4J_DATABASE",
+    "graph.timeout_seconds": "NEO4J_TIMEOUT_SECONDS",
+}
 
 # 布尔配置项的取值识别
 _TRUE_VALUES = ("1", "true", "yes", "on", "是")
@@ -305,15 +321,15 @@ def load_settings(
     for k, v in _read_yaml(yaml_path).items():
         if k in DEFAULTS:
             values[k] = _coerce(k, v)
-    # 3) .env（按大写环境变量名匹配已知配置键）
+    # 3) .env（按大写环境变量名匹配已知配置键；graph.* 使用 ENV_ALIASES 中的 NEO4J_* 变量名）
     dotenv_map = _read_dotenv(dotenv_path)
     for key in DEFAULTS:
-        name = env_name(key)
+        name = ENV_ALIASES.get(key) or env_name(key)
         if name in dotenv_map and dotenv_map[name] not in (None, ""):
             values[key] = _coerce(key, dotenv_map[name])
     # 4) 最高优先级：进程环境变量
     for key in DEFAULTS:
-        name = env_name(key)
+        name = ENV_ALIASES.get(key) or env_name(key)
         if name in env and env[name] not in (None, ""):
             values[key] = _coerce(key, env[name])
     return Settings(values)
@@ -340,6 +356,7 @@ def get_settings() -> Settings:
 __all__ = [
     "ConfigError",
     "DEFAULTS",
+    "ENV_ALIASES",
     "REQUIRED_BASE_KEYS",
     "REQUIRED_LLM_KEYS",
     "SECRET_KEYS",
